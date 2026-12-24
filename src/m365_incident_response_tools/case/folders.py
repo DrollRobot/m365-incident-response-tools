@@ -34,9 +34,16 @@ def cases_dir(settings: Settings) -> Path:
 
     Returns:
         The folder.
+
+    Raises:
+        CaseError: If the setting is not a full path. The collector works in another folder
+            than the command, and would look for the case somewhere else.
     """
     if settings.cases_dir:
-        return Path(settings.cases_dir).expanduser()
+        folder = Path(settings.cases_dir).expanduser()
+        if not folder.is_absolute():
+            raise CaseError(f"The setting cases_dir must be a full path, not {folder}.")
+        return folder
     return Path(platformdirs.user_data_dir(APP_NAME, appauthor=False)) / "cases"
 
 

@@ -41,6 +41,11 @@ def test_home_shortcut_in_the_setting_is_expanded() -> None:
     assert folders.cases_dir(Settings(cases_dir="~/cases")) == Path.home() / "cases"
 
 
+def test_relative_folder_in_the_setting_is_refused() -> None:
+    with pytest.raises(CaseError, match="cases_dir"):
+        folders.cases_dir(Settings(cases_dir="cases"))
+
+
 def test_taken_name_gets_a_number(tmp_path: Path) -> None:
     names = [folders.new_case_folder(tmp_path / "root", "c").name for _ in range(3)]
     assert names == ["c", "c-2", "c-3"]
