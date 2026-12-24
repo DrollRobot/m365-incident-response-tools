@@ -66,6 +66,35 @@ CREATE TABLE requests (
     error TEXT,
     result TEXT
 );
+CREATE TABLE fetches (
+    id INTEGER PRIMARY KEY,
+    evidence TEXT NOT NULL,
+    target_id INTEGER REFERENCES targets (id),
+    period_start TEXT,
+    period_end TEXT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    outcome TEXT NOT NULL,
+    reason TEXT
+);
+CREATE INDEX fetches_newest ON fetches (evidence, target_id, id);
+CREATE TABLE bodies (
+    sha256 TEXT PRIMARY KEY,
+    data BLOB NOT NULL
+);
+CREATE TABLE responses (
+    id INTEGER PRIMARY KEY,
+    fetch_id INTEGER NOT NULL REFERENCES fetches (id),
+    url TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    status INTEGER NOT NULL,
+    headers TEXT NOT NULL,
+    account TEXT,
+    sha256 TEXT NOT NULL REFERENCES bodies (sha256),
+    exact INTEGER NOT NULL
+);
+CREATE INDEX responses_fetch ON responses (fetch_id);
+CREATE INDEX responses_body ON responses (sha256);
 """
 
 
