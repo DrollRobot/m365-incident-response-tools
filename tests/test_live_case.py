@@ -1,8 +1,8 @@
 """A whole case in a real tenant, read-only.
 
-Set ``M365IRT_TEST_USERNAME`` to an account in a test tenant with Entra ID P1 or P2. The first
-run opens a sign-in window. The disk cache keeps the sign-in for later runs. The test deletes
-the case, which holds the tenant's users and the account's own sign-ins.
+``.env.example`` lists the variables that name the accounts. The first run opens a sign-in
+window. azure-auth's default disk cache keeps the sign-in for later runs. The test deletes the
+case, which holds the tenant's users and the account's own sign-ins.
 """
 
 from __future__ import annotations

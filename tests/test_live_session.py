@@ -1,7 +1,7 @@
 """Read-only checks against a real tenant.
 
-Set ``M365IRT_TEST_USERNAME`` to an account in a test tenant with Entra ID P1 or P2. The first
-run opens a sign-in window. The disk cache keeps the sign-in for later runs.
+``.env.example`` lists the variables that name the accounts. The first run opens a sign-in
+window for each account. azure-auth's default disk cache keeps the sign-ins for later runs.
 """
 
 from __future__ import annotations
@@ -18,18 +18,15 @@ from m365_incident_response_tools.case.store import SignInOptions
 from m365_incident_response_tools.collector.session import GraphSession
 
 USERNAME = os.environ.get("M365IRT_TEST_USERNAME", "")
+PARTNER_USERNAME = os.environ.get("M365IRT_TEST_PARTNER_USERNAME", "")
+CUSTOMER_TENANT = os.environ.get("M365IRT_TEST_CUSTOMER_TENANT", "")
 
-pytestmark = [
-    pytest.mark.integration,
-    pytest.mark.live,
-    pytest.mark.skipif(not USERNAME, reason="M365IRT_TEST_USERNAME is not set"),
-]
+pytestmark = [pytest.mark.integration, pytest.mark.live]
 
 
-def get(url: str) -> RawResponse:
+def get(tenant: Tenant, options: SignInOptions, url: str) -> RawResponse:
     async def main() -> RawResponse:
-        options = SignInOptions(username=USERNAME, partner=None, cache="disk")
-        session = GraphSession(await asyncio.to_thread(Tenant.lookup_user, USERNAME), options)
+        session = GraphSession(tenant, options)
         try:
             await session.sign_in()
             return await session.get(url)
@@ -39,8 +36,11 @@ def get(url: str) -> RawResponse:
     return asyncio.run(main())
 
 
+@pytest.mark.skipif(not USERNAME, reason="M365IRT_TEST_USERNAME is not set")
 def test_user_list_has_the_searchable_properties() -> None:
-    user = json.loads(get("/users?$top=1").body)["value"][0]
+    options = SignInOptions(username=USERNAME, partner=None, cache="disk")
+    response = get(Tenant.lookup_user(USERNAME), options, "/users?$top=1")
+    user = json.loads(response.body)["value"][0]
     assert {
         "id",
         "userPrincipalName",
@@ -50,3 +50,15 @@ def test_user_list_has_the_searchable_properties() -> None:
         "createdDateTime",
         "lastPasswordChangeDateTime",
     } <= user.keys()
+
+
+@pytest.mark.skipif(
+    not (PARTNER_USERNAME and CUSTOMER_TENANT),
+    reason="M365IRT_TEST_PARTNER_USERNAME and M365IRT_TEST_CUSTOMER_TENANT are not both set",
+)
+def test_partner_account_reads_the_users_of_a_customer() -> None:
+    options = SignInOptions(username=None, partner=PARTNER_USERNAME, cache="disk")
+    response = get(Tenant.lookup(CUSTOMER_TENANT), options, "/users?$top=1")
+    assert json.loads(response.body)["value"]
+    assert response.account is not None
+    assert response.account.lower() == PARTNER_USERNAME.lower()
