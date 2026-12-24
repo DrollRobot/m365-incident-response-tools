@@ -116,8 +116,8 @@ class Collector:
         self._now = now
         self._poll_seconds = poll_seconds
         self._interval = timedelta(minutes=case.info().fetch_minutes)
-        self._limiter = RateLimiter()
         self._stopping = asyncio.Event()
+        self._limiter = RateLimiter(sleep=self._sleep_until_stopping)
 
         self._session: CollectorSession | None = None
         self._old_sessions: list[CollectorSession] = []
@@ -150,6 +150,14 @@ class Collector:
         _LOGGER.info("The collector stopped")
 
     # ---------------------------------------------------------------- the loop
+
+    async def _sleep_until_stopping(self, seconds: float) -> None:
+        """Sleep, but raise :class:`FetchStopped` as soon as the collector stops."""
+        try:
+            await asyncio.wait_for(self._stopping.wait(), seconds)
+        except TimeoutError:
+            return
+        raise FetchStopped(_CLOSED)
 
     def _check_folder(self) -> None:
         """Raise when the database file is gone, which an open connection does not notice."""

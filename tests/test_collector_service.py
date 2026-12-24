@@ -388,6 +388,24 @@ def test_close_saves_the_running_page_and_no_more(world: World) -> None:
     assert world.session.closed
 
 
+def test_close_does_not_wait_for_the_rate_limit(world: World) -> None:
+    world.session.sign_ins = many_sign_ins(20, OBJECT_ID, NOW)
+    world.session.page_size = 1
+
+    async def scene() -> None:
+        await world.start()
+        await world.ask("add_user", user="a@contoso.com")
+        await world.until(lambda: len(world.session.urls) >= 7)
+        await world.idle()
+        async with asyncio.timeout(2):
+            await world.ask("close")
+
+    play(world, scene)
+    last = world.evidence.last_fetch(INTERACTIVE_SIGN_INS, 1)
+    assert last is not None
+    assert (last.outcome, last.reason) == ("interrupted", "The case was closed")
+
+
 def test_close_does_not_wait_for_an_open_sign_in_window(world: World) -> None:
     class Waiting(FakeSession):
         async def sign_in(self, *, consent: bool = False) -> SignedIn:
