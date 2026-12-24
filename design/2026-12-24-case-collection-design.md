@@ -77,36 +77,36 @@ open for writing. DuckDB can query a SQLite file directly, so it can be added fo
 
 ## The command line
 
-The command is `m365ir` **(designer)**. It replaces the template's
-`m365-incident-response-tools` script. The config command becomes `m365ir config`.
+The command is `m365irt`. It replaces the template's
+`m365-incident-response-tools` script. The config command becomes `m365irt config`.
 
 ```
-$ m365ir open contoso.com --username admin@contoso.com
+$ m365irt open contoso.com --username admin@contoso.com
 Sign-in complete: admin@contoso.com
 Case 2026-12-24-contoso.com opened. Collecting: users
 
-$ m365ir add user jsmith@contoso.com
+$ m365irt add user jsmith@contoso.com
 Added user jsmith@contoso.com (John Smith). Collecting: interactive sign-ins, 30 days
 
-$ m365ir status
+$ m365irt status
 Case 2026-12-24-contoso.com    collector running    signed in as admin@contoso.com
 EVIDENCE              TARGET              STATE        RECORDS  CURRENT AS OF (UTC)
 users                 whole tenant        up to date     1,204  2026-12-24 15:02
 interactive sign-ins  jsmith@contoso.com  downloading    3,000  -
 
-$ m365ir show sign-ins --user jsmith@contoso.com --failed
-$ m365ir fetch
-$ m365ir close
+$ m365irt show sign-ins --user jsmith@contoso.com --failed
+$ m365irt fetch
+$ m365irt close
 ```
 
 | Command | What it does |
 |---|---|
 | `open [TENANT]` | Creates a case, starts its collector, signs in, and returns when the sign-in has succeeded or failed. With `--case NAME`, opens an existing case again. |
 | `add user USER` | Adds a user target, by username or object ID. |
-| `fetch [USER]` | Fetches now, without waiting for the next 5-minute fetch: everything, or one target. |
+| `fetch [USER]` | Fetches now, without waiting for the next 5-minute fetch: every target, or one. |
 | `status` | Shows each evidence type and target: state, record count, how current it is, and the reason for a problem. |
 | `sign-in` | Opens the sign-in window again after the sign-in has expired, or signs in with another account. |
-| `sign-out` | Deletes the sign-ins saved in the disk cache. |
+| `delete-cache` | Deletes the disk cache, which holds the saved sign-ins. |
 | `show users` | Lists collected users. |
 | `show sign-ins` | Lists collected sign-ins, newest first. Filters: `--user`, `--ip`, `--since`, `--until`, `--failed`. |
 | `cases` | Lists all cases and whether each is open. |
@@ -116,7 +116,7 @@ Rules for all commands **(designer)**:
 
 - `--case NAME` names the case. It may be left out when exactly one case is open. With several
   open cases, a command without `--case` fails and lists them, so that a target is never added in
-  the wrong tenant.
+  the wrong tenant. `cases` and `delete-cache` are not about one case and do not take it.
 - `--json` prints one JSON document to stdout. Messages and logs go to stderr.
 - Exit code 0 means success, 1 means the command failed, 2 means wrong usage.
 - Times are stored and shown in UTC.
@@ -167,12 +167,16 @@ All sign-ins use azure-auth with a user account (delegated). There are two ways:
   azure-auth's reason. It never falls back to the memory cache silently.
 - The disk cache is azure-auth's default cache file, shared by all cases and by any other tool that
   uses the same file. One partner sign-in can then work for every customer. `close` leaves the
-  sign-in in the cache. azure-auth supports several processes that
-  use one cache file. The collector calls `flush_cache()` after each sign-in and each fetch, so
-  that a killed collector does not lose the sign-in.
-- `sign-out` deletes the disk cache with azure-auth's `delete_cache()` **(designer)**. It refuses
-  while a collector that uses the disk cache is running, because that collector would write its
-  tokens back. Its output says that other tools using the same cache are signed out too.
+  sign-in in the cache. azure-auth supports several processes that use one cache file. The
+  collector calls `flush_cache()` after each sign-in and each fetch, so that a killed collector
+  does not lose the sign-in.
+- `delete-cache` deletes the disk cache with azure-auth's `delete_cache()`. Its help and output
+  say that it deletes the saved sign-ins of every case, and of any other tool that uses the same
+  file. It refuses while a collector that uses the disk cache is running, because that collector
+  would write its tokens back **(designer)**.
+- Nothing may depend on the user running `delete-cache`. The design assumes that the cache stays
+  on disk. When a case uses the disk cache, `open` and `close` print that the sign-in stays saved
+  on this computer, and name the command that deletes it **(designer)**.
 - If the Linux keyring is locked during a fetch, collection pauses. The collector does not show
   the unlock prompt, except during `open` and `sign-in`.
 - No token or password is ever written to the case folder or the logs.
@@ -236,28 +240,33 @@ Global Reader.
 
 ## What is collected
 
-### Users: whole tenant, starts at `open`
+### Users: whole tenant once, then only targets
 
 - All user objects, guests included, with every property that Graph returns in a list with
   `User.Read.All`. `signInActivity` is left out **(designer)**: it needs a license and has a much
   lower request limit.
-- Fetched when the case is opened, when it is opened again, and on `fetch`. It is not part of
-  the 5-minute fetch **(designer)**: all user objects of a large tenant every 5 minutes would
-  add gigabytes per day to the case.
+- All users are downloaded once, when the case is created. If that download is interrupted, it
+  runs again when the collector is back. Otherwise the list is not downloaded again.
+- After that, only the user objects of targets are fetched: when the target is added, with each
+  5-minute fetch, and on `fetch`. This also saves a target that was created after the list was
+  downloaded.
+- Only the current state of a user is kept. A newer user object replaces the older one. Changes
+  to users will come from the audit logs, in a later version.
+- If a target no longer exists in the tenant, the last saved object is kept and `status` says
+  that the user was not found **(designer)**.
 
 ### Interactive sign-ins: for each user target
 
-- From Graph's beta endpoint **(designer)**, `/auditLogs/signIns`, for one user by object ID. The
+- From Graph's beta endpoint, `/auditLogs/signIns`, for one user by object ID. The
   v1.0 endpoint leaves out properties that matter in an investigation, such as the user agent.
 - The request asks explicitly for interactive sign-ins, so the saved request shows what was asked.
 - The first fetch covers the last 30 days, which is as long as Entra keeps sign-ins with a P1 or
   P2 license.
 - After that, a fetch runs every 5 minutes while the case is open, and on `fetch`.
 - Microsoft can publish a sign-in some time after it happened. Each later fetch therefore starts
-  2 hours before the start of the last successful fetch. Once an hour, and on `fetch`, it starts
-  24 hours before it **(designer)**. Records that are already saved are skipped. Microsoft gives
-  no figure for the delay, so both periods are estimates. Re-reading 24 hours every 5 minutes
-  would save the same sign-ins 288 times a day.
+  24 hours before the start of the last successful fetch **(designer)**. Records that are already
+  saved are skipped. Microsoft gives no figure for the delay, so the 24 hours is an estimate. A
+  case is open for hours, not days, so the repeated responses stay small.
 - A fetch counts as successful only when its last page is saved. If the first fetch is
   interrupted, it runs again for the full 30 days, and skips the records it already has.
 - Graph returns sign-in logs only for tenants with Entra ID P1 or P2. For other tenants, the state
@@ -285,16 +294,16 @@ What must be stored:
 
 Rules:
 
-- Responses and records are only ever added. No command changes or deletes them.
+- Log evidence, such as sign-ins: responses and records are only ever added. No command changes or
+  deletes them.
+- User objects: only the current state is kept. The newest response for a target replaces that
+  target's previous one. The responses of the full user list stay.
 - The hash is of the uncompressed body. Bodies are stored compressed. Two responses with the same
   hash may share one stored body, but each response keeps its own entry.
-- A record that is the same as the newest saved version is skipped. If any property differs, the
-  new version is added and the old one stays. Lists show the newest version and mark records that
-  have older ones.
+- A log record that is the same as the newest saved version is skipped. If any property differs,
+  the new version is added and the old one stays. Lists show the newest version and mark records
+  that have older ones.
 - A response and its records are saved in one transaction.
-- For evidence that is a full list, such as users, the database also holds which records each
-  successful fetch returned. `show users` marks a user that the latest full list no longer
-  contains **(designer)**, so an account that was created and then deleted stays visible.
 - The columns are derived from the JSON object, so a later version of the package can add columns
   and fill them for existing cases.
 - The database has a schema version. Opening a case made by a newer package version fails with a
@@ -332,8 +341,8 @@ to use a uv-managed Python, for development and for the documented install.
   only parses arguments and formats results. The web page and the MCP server will call the same
   functions.
 - Each evidence type is defined in one place: its name, whether it is for the tenant or for a
-  target type, its scopes, its request, its table and search columns, and whether it is part of
-  the 5-minute fetch. The collector, `status` and the database setup read these definitions.
+  target type, its scopes, its request, its table and search columns, whether it is part of the
+  5-minute fetch, and whether it keeps every version or only the current state. The collector, `status` and the database setup read these definitions.
 - The collector uses azure-auth's async clients and their `request()` method, which returns the
   unmodified response. `get()` and `get_all()` return parsed JSON only.
 - The package's own interval, overlap and retention values are settings only where a user has a
