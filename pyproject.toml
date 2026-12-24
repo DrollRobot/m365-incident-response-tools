@@ -150,6 +150,8 @@ ignore_names = [
     "memory_records",
     "register_secret",  # called by config/secrets.py, which a project may leave out
     "msg",  # a LogRecord attribute, read by logging itself
+    "row_factory",  # a Connection attribute, read by sqlite3 itself
+    "added_at",  # a column of the targets table, whose rows become Target objects
 ]
 
 # files where detect-secrets inline suppressions are allowed
