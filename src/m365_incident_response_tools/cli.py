@@ -480,7 +480,16 @@ def _show_sign_ins(args: argparse.Namespace) -> int:
     return _print_listing(
         args,
         listing,
-        ("TIME (UTC)", "USERNAME", "IP ADDRESS", "COUNTRY", "APP", "RESULT", "CLIENT APP"),
+        (
+            "TIME (UTC)",
+            "USERNAME",
+            "IP ADDRESS",
+            "COUNTRY",
+            "APP",
+            "RESULT",
+            "CLIENT APP",
+            "VERSIONS",
+        ),
         lambda sign_in: (
             _minute(sign_in["time"]),
             sign_in["username"],
@@ -489,6 +498,7 @@ def _show_sign_ins(args: argparse.Namespace) -> int:
             sign_in["app"],
             _result(sign_in),
             sign_in["client_app"],
+            sign_in["versions"],
         ),
     )
 

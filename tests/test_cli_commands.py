@@ -327,6 +327,15 @@ def test_show_sign_ins_table(command: Command) -> None:
     assert " ok " not in third
 
 
+def test_sign_in_with_older_versions_is_marked(command: Command) -> None:
+    records = [{**SIGN_IN, "versions": 2}, SIGN_IN]
+    listing = views.Listing(records, [USERS], complete=True)
+    command.answer(views, "show_sign_ins", listing)
+    header, changed, unchanged = command.run("show sign-ins")[1].splitlines()
+    assert header.endswith("  VERSIONS")
+    assert (changed.split()[-1], unchanged.split()[-1]) == ("2", "1")
+
+
 def test_escape_codes_stay_unchanged_in_json(command: Command) -> None:
     command.answer(views, "show_sign_ins", views.Listing([SIGN_IN], [USERS], complete=True))
     command.answer(views, "show_users", views.Listing([USER], [USERS], complete=True))
