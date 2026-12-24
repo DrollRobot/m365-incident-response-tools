@@ -100,7 +100,7 @@ class Collector:
         make_session: Callable[[CaseInfo], CollectorSession],
         *,
         now: Callable[[], datetime] = utc_now,
-        poll_seconds: float = 1.0,
+        poll_seconds: float = 0.25,
     ) -> None:
         """Prepare the collector.
 
