@@ -1,8 +1,12 @@
 # Agent Rules
 
 ## Package Purpose
-<!-- FIXME: Describe what this package does, who consumes it, and any key
-     constraints (e.g. "credentials are always supplied by the caller"). -->
+`m365irt` collects evidence from Microsoft 365 tenants for incident responders.
+- It only reads from a tenant: HTTP GET, and never azure-auth's `grant_when_possible`.
+- Saved evidence is exactly what Microsoft delivered. Log evidence is only ever added.
+- Missing evidence always shows a state and a reason. It never looks like "no activity".
+- A sign-in window opens only during `open` and `sign-in`.
+- What it does and why: the documents in `design/`. Code structure: CONTRIBUTING.md.
 
 ## General rules
 - Environment values are stored in the config system. Package config schema
