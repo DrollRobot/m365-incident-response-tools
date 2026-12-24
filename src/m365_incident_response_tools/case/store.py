@@ -18,6 +18,8 @@ from typing import Any, Self
 
 from m365_incident_response_tools.case.folders import DATABASE_NAME
 from m365_incident_response_tools.errors import CaseError
+from m365_incident_response_tools.evidence.definitions import EvidenceType
+from m365_incident_response_tools.evidence.registry import EVIDENCE
 from m365_incident_response_tools.times import to_text, utc_now
 
 SCHEMA_VERSION = 1
@@ -207,6 +209,28 @@ def check_sqlite_version(version: tuple[int, int, int] | None = None) -> None:
         )
 
 
+def create_evidence_table(connection: sqlite3.Connection, evidence: EvidenceType) -> None:
+    """Create the table of a kind of evidence, unless another kind made it already.
+
+    Args:
+        connection: The case database.
+        evidence: The kind of evidence.
+    """
+    table = evidence.table
+    columns = "".join(f', "{column.name}"' for column in evidence.columns)
+    connection.execute(
+        f'CREATE TABLE IF NOT EXISTS "{table}" ('
+        "row_id INTEGER PRIMARY KEY, record_id TEXT NOT NULL, version INTEGER NOT NULL, "
+        "response_id INTEGER NOT NULL REFERENCES responses (id), collected_at TEXT NOT NULL, "
+        f"content_hash TEXT NOT NULL, json TEXT NOT NULL{columns}, UNIQUE (record_id, version))"
+    )
+    for column in evidence.columns:
+        if column.indexed:
+            connection.execute(
+                f'CREATE INDEX IF NOT EXISTS "{table}_{column.name}" ON "{table}" ("{column.name}")'
+            )
+
+
 class CaseStore:
     """An open case database. Close it, or use it in a ``with`` block."""
 
@@ -234,6 +258,8 @@ class CaseStore:
         try:
             store.connection.execute("PRAGMA journal_mode = WAL")
             store.connection.executescript(f"BEGIN IMMEDIATE;{_SCHEMA}")
+            for evidence in EVIDENCE:
+                create_evidence_table(store.connection, evidence)
             store.connection.execute(
                 "INSERT INTO case_info VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (

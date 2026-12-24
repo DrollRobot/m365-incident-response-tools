@@ -60,28 +60,6 @@ class Fetch:
     reason: str | None
 
 
-def create_evidence_table(connection: sqlite3.Connection, evidence: EvidenceType) -> None:
-    """Create the table of a kind of evidence, unless another kind made it already.
-
-    Args:
-        connection: The case database.
-        evidence: The kind of evidence.
-    """
-    table = evidence.table
-    columns = "".join(f', "{column.name}"' for column in evidence.columns)
-    connection.execute(
-        f'CREATE TABLE IF NOT EXISTS "{table}" ('
-        "row_id INTEGER PRIMARY KEY, record_id TEXT NOT NULL, version INTEGER NOT NULL, "
-        "response_id INTEGER NOT NULL REFERENCES responses (id), collected_at TEXT NOT NULL, "
-        f"content_hash TEXT NOT NULL, json TEXT NOT NULL{columns}, UNIQUE (record_id, version))"
-    )
-    for column in evidence.columns:
-        if column.indexed:
-            connection.execute(
-                f'CREATE INDEX IF NOT EXISTS "{table}_{column.name}" ON "{table}" ("{column.name}")'
-            )
-
-
 class EvidenceStore:
     """The evidence part of a case database."""
 

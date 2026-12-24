@@ -13,12 +13,8 @@ from typing import Any
 
 import pytest
 
-from m365_incident_response_tools.case.evidence_store import (
-    EvidenceStore,
-    RawResponse,
-    create_evidence_table,
-)
-from m365_incident_response_tools.case.store import CaseStore, Target
+from m365_incident_response_tools.case.evidence_store import EvidenceStore, RawResponse
+from m365_incident_response_tools.case.store import CaseStore, Target, create_evidence_table
 from m365_incident_response_tools.evidence.definitions import Column, EvidenceType
 from tests.case_support import OBJECT_ID, make_case
 
