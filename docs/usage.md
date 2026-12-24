@@ -164,9 +164,9 @@ delete a case, close it and delete its folder.
 By default, the sign-in is kept in memory and is gone when the case is closed.
 
 With `--cache disk`, it is saved on this computer, encrypted. You can then open a case again without
-a browser window, and one partner sign-in works for every customer. This version can do this on
-Windows only: on Linux, `open` fails with `--cache disk`. **The sign-in stays saved after
-the case is closed**, until you delete it:
+a browser window, and one partner sign-in works for every customer. On Linux, it is saved in the
+desktop's keyring, such as GNOME Keyring. The keyring must have a password and be unlocked, or `open`
+fails. **The sign-in stays saved after the case is closed**, until you delete it:
 
 ```bash
 m365irt delete-cache
