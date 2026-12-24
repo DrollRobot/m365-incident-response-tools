@@ -148,6 +148,30 @@ class EvidenceStore:
         """Return the newest fetch that succeeded, if there is one."""
         return self._newest_fetch(evidence, target_id, "outcome = 'succeeded'")
 
+    def covered(self, evidence: EvidenceType, target_id: int | None) -> list[tuple[str, str]]:
+        """Return the periods whose records were fetched completely, as UTC text.
+
+        Args:
+            evidence: The kind of evidence.
+            target_id: The target, or None for the whole tenant.
+
+        Returns:
+            Start and end of each period, in time order. Periods that touch are joined. Empty
+            for evidence without a period.
+        """
+        rows = self.case.connection.execute(
+            "SELECT period_start, period_end FROM fetches WHERE evidence = ? AND target_id IS ? "
+            "AND outcome = 'succeeded' AND period_start IS NOT NULL ORDER BY period_start",
+            (evidence.key, target_id),
+        )
+        periods: list[tuple[str, str]] = []
+        for start, end in rows:
+            if periods and start <= periods[-1][1]:
+                periods[-1] = (periods[-1][0], max(periods[-1][1], end))
+            else:
+                periods.append((start, end))
+        return periods
+
     def _newest_fetch(
         self, evidence: EvidenceType, target_id: int | None, condition: str
     ) -> Fetch | None:

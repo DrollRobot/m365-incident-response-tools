@@ -63,6 +63,9 @@ m365irt add user jsmith@contoso.com
 This makes a user a target. You can give the username or the object ID. For a deleted user, give
 the object ID: Microsoft may still have the user's sign-ins.
 
+If the user cannot be looked up within 15 seconds, the command says that the user is queued.
+`status` then shows whether the user was added.
+
 ## See how far the collection is
 
 ```bash
@@ -80,6 +83,9 @@ m365irt status
 
 Microsoft publishes some sign-ins with a delay. Each fetch therefore also looks for sign-ins of the
 24 hours before the last one.
+
+If a case is opened again after more than 30 days, Microsoft no longer has the sign-ins of some of
+the time in between. `status` names the period that is missing.
 
 ## Fetch now
 
@@ -118,8 +124,10 @@ A time is `2026-12-24` or `2026-12-24T15:30`, in UTC.
 The table shows a few properties. `--json` shows more, and the complete object from Microsoft under
 `raw`.
 
-When sign-ins may be missing from the list, a warning says why. An empty list without a warning
-means that Microsoft had no such sign-in at the time of the last fetch.
+When sign-ins may be missing from the list, a warning says why: for example because a download has
+not finished, the collector has stopped, or you ask for a time that was not collected. With
+`--json`, the warnings are in `missing`. An empty list without a warning means that Microsoft had
+no such sign-in at the time of the last fetch.
 
 Only interactive sign-ins are collected: those where somebody used a password or another way to
 prove who they are. Access with a stolen token may appear only in Microsoft's non-interactive
@@ -156,7 +164,8 @@ delete a case, close it and delete its folder.
 By default, the sign-in is kept in memory and is gone when the case is closed.
 
 With `--cache disk`, it is saved on this computer, encrypted. You can then open a case again without
-a browser window, and one partner sign-in works for every customer. **The sign-in stays saved after
+a browser window, and one partner sign-in works for every customer. This version can do this on
+Windows only: on Linux, `open` fails with `--cache disk`. **The sign-in stays saved after
 the case is closed**, until you delete it:
 
 ```bash

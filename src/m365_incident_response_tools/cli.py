@@ -373,12 +373,6 @@ def _close(args: argparse.Namespace) -> int:
     return 0
 
 
-def _state_text(status: views.EvidenceStatus) -> str:
-    """Return what a kind of evidence is, whose it is, its state, and the reason for it."""
-    text = f"{status.title}, {status.target or 'whole tenant'}: {status.state}."
-    return text if status.reason is None else f"{text} {status.reason}"
-
-
 def _status(args: argparse.Namespace) -> int:
     """Run ``status``."""
     status = views.case_status(load_settings(), args.case)
@@ -414,7 +408,17 @@ def _status(args: argparse.Namespace) -> int:
     )
     for evidence in status.evidence:
         if evidence.reason is not None and evidence.reason != status.paused_reason:
-            print(_clean(_state_text(evidence)))
+            print(_clean(f"{evidence.name}: {evidence.state}. {evidence.reason}"))
+        for gap in evidence.gaps:
+            period = f"from {_minute(gap.start)} to {_minute(gap.end)}"
+            print(_clean(f"{evidence.name}: not collected {period}."))
+    for user in status.users_not_added:
+        if user.state == "queued":
+            print(_clean(f"{user.user} is queued: the user has not been looked up yet."))
+        else:
+            again = f"To try again: m365irt add user {user.user}"
+            reason = (user.reason or "").rstrip(".")
+            print(_clean(f"{user.user} was not added. {reason}. {again}"))
     return 0
 
 
@@ -520,9 +524,8 @@ def _print_listing(
 ) -> int:
     """Print records, and warn about evidence that may be missing from them."""
     if not listing.complete:
-        for status in listing.evidence:
-            if status.state != "up to date":
-                _warn(f"This list is incomplete. {_state_text(status)}")
+        for text in listing.missing:
+            _warn(f"This list is incomplete. {text}")
     if args.json:
         _print_json(asdict(listing))
     elif listing.records:

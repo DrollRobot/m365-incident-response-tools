@@ -163,3 +163,9 @@ def test_full_disk_is_reported_as_such(tmp_path: Path) -> None:
             fill()
         assert case.open_requests() == []
         assert not case.connection.in_transaction
+
+
+def test_half_made_case_is_an_error_for_the_user(tmp_path: Path) -> None:
+    (tmp_path / "case.db").touch()
+    with pytest.raises(CaseError, match="not complete"):
+        CaseStore.open(tmp_path)

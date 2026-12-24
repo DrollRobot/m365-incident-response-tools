@@ -7,8 +7,10 @@ and raise :class:`CaseError` with a message for the user.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from itertools import pairwise
 from typing import Any, Literal
 
 from m365_incident_response_tools.case.evidence_store import EvidenceStore
@@ -28,6 +30,14 @@ State = Literal["queued", "downloading", "up to date", "paused", "failed", "unav
 
 
 @dataclass(frozen=True)
+class Gap:
+    """A period between two fetches that no fetch asked for, as UTC text."""
+
+    start: str
+    end: str
+
+
+@dataclass(frozen=True)
 class EvidenceStatus:
     """How far the collection of one kind of evidence is.
 
@@ -39,6 +49,8 @@ class EvidenceStatus:
         records: How many records there are.
         current_as_of: When the last good fetch started, as UTC text, or None.
         reason: Why there is a problem, or None.
+        gaps: Periods that are missing, because no fetch succeeded in time.
+        covered_from: Start of the time that was collected, for evidence that has a time.
     """
 
     evidence: str
@@ -47,6 +59,28 @@ class EvidenceStatus:
     state: State
     records: int
     current_as_of: str | None
+    reason: str | None
+    gaps: list[Gap] = field(default_factory=list)
+    covered_from: str | None = None
+
+    @property
+    def name(self) -> str:
+        """The kind of evidence and whose it is, for messages."""
+        return f"{self.title}, {self.target or 'whole tenant'}"
+
+
+@dataclass(frozen=True)
+class UserNotAdded:
+    """A user that a command asked for and that is not a target.
+
+    Attributes:
+        user: The username or object ID, as it was given.
+        state: ``queued`` when the collector has not looked it up yet.
+        reason: Why it failed, or None.
+    """
+
+    user: str
+    state: Literal["queued", "failed"]
     reason: str | None
 
 
@@ -65,6 +99,8 @@ class CaseStatus:
         missing_details: Details the evidence lacks because a permission is missing.
         paused_reason: Why collection waits for somebody to sign in, or None.
         evidence: The state of each kind of evidence.
+        users_not_added: Users that are queued, or could not be added after the command that
+            added them had stopped waiting.
     """
 
     case: str
@@ -77,6 +113,7 @@ class CaseStatus:
     missing_details: str | None
     paused_reason: str | None
     evidence: list[EvidenceStatus]
+    users_not_added: list[UserNotAdded]
 
 
 @dataclass(frozen=True)
@@ -99,12 +136,14 @@ class Listing:
         records: The newest version of each record: its ``id``, its search columns, the number
             of ``versions``, and the whole object in ``raw``.
         evidence: The state of the evidence the records come from.
-        complete: False when records may be missing. ``evidence`` says why.
+        complete: False when records may be missing.
+        missing: What may be missing and why, as sentences for the user.
     """
 
     records: list[dict[str, Any]]
     evidence: list[EvidenceStatus]
     complete: bool
+    missing: list[str]
 
 
 # -------------------------------------------------------------------- status
@@ -143,7 +182,21 @@ def case_status(settings: Settings, case: str | None) -> CaseStatus:
             missing_details=state.missing_details,
             paused_reason=state.paused_reason,
             evidence=evidence,
+            users_not_added=_users_not_added(store),
         )
+
+
+def _users_not_added(store: CaseStore) -> list[UserNotAdded]:
+    """Return the users that commands asked for, and that did not become targets."""
+    targets = store.targets()
+    found: dict[str, UserNotAdded] = {}
+    for request in store.unanswered_users():
+        user = str(request.payload["user"])
+        if request.finished_at is None:
+            found[user.lower()] = UserNotAdded(user, "queued", None)
+        elif not any(target.is_named(user) for target in targets):
+            found[user.lower()] = UserNotAdded(user, "failed", request.error)
+    return list(found.values())
 
 
 def list_cases(settings: Settings) -> list[CaseSummary]:
@@ -201,6 +254,7 @@ def _evidence_status(
             state = "paused"
         if state != "up to date":
             reason = ended.reason
+    covered = fetches.covered(evidence, target_id)
     return EvidenceStatus(
         evidence=evidence.key,
         title=evidence.title,
@@ -209,6 +263,8 @@ def _evidence_status(
         records=_count(store, evidence, target),
         current_as_of=None if success is None else success.started_at,
         reason=reason,
+        gaps=[Gap(before[1], after[0]) for before, after in pairwise(covered)],
+        covered_from=covered[0][0] if covered else None,
     )
 
 
@@ -306,7 +362,56 @@ def show_sign_ins(
         if failed:
             conditions.append(("error_code IS NOT ?", 0))
         behind = [_evidence_status(store, evidence, target) for target in targets]
-        return _listing(store, evidence, behind, conditions, "time DESC, record_id")
+        missing = [
+            text for status in behind for text in _not_collected(store, status, since, until)
+        ]
+        if store.info().closed_at is None and not is_running(store.folder):
+            newest = min((status.current_as_of or "" for status in behind), default="")
+            missing.append(
+                "The collector is not running"
+                + (f", so nothing was collected after {_minute(newest)}" if newest else "")
+                + f". To go on: m365irt open --case {store.folder.name}"
+            )
+        return _listing(store, evidence, behind, conditions, "time DESC, record_id", missing)
+
+
+def _minute(text: str) -> str:
+    """Return stored UTC text as ``YYYY-MM-DD HH:MM``."""
+    return text[:16].replace("T", " ")
+
+
+def _not_collected(
+    store: CaseStore, status: EvidenceStatus, since: datetime | None, until: datetime | None
+) -> list[str]:
+    """Say which part of a period was not collected for one target.
+
+    Args:
+        store: The open case.
+        status: The state of the target's evidence.
+        since: Start of the period, or None for as far back as there are records.
+        until: End of the period, or None for now.
+
+    Returns:
+        Sentences for the user. Empty while nothing has been collected completely: the state
+        says that already.
+    """
+    first, last = status.covered_from, status.current_as_of
+    if first is None or last is None:
+        return []
+    start = "" if since is None else to_text(since)
+    end = "9999" if until is None else to_text(until)
+    found = [
+        f"not collected from {_minute(gap.start)} to {_minute(gap.end)}"
+        for gap in status.gaps
+        if start < gap.end and end > gap.start
+    ]
+    if (start and start < first) or end < first:
+        found.append(f"not collected before {_minute(first)}")
+    # In an open case, an end in the future only means "everything so far".
+    ends_later = until is not None and end > last and store.info().closed_at is not None
+    if start > last or ends_later:
+        found.append(f"not collected after {_minute(last)}")
+    return [f"{status.name}: {text}." for text in found]
 
 
 def _listing(
@@ -315,6 +420,7 @@ def _listing(
     behind: list[EvidenceStatus],
     conditions: list[tuple[str, str | int]],
     order: str,
+    missing: Sequence[str] = (),
 ) -> Listing:
     """Read the newest version of every record that meets the conditions.
 
@@ -324,6 +430,7 @@ def _listing(
         behind: The state of the evidence the records come from.
         conditions: SQL conditions with one value each.
         order: The SQL order.
+        missing: What may be missing for other reasons than the state of the evidence.
 
     Returns:
         The records.
@@ -345,4 +452,9 @@ def _listing(
         }
         for row in rows
     ]
-    return Listing(records, behind, all(status.state == "up to date" for status in behind))
+    states = [
+        f"{status.name}: {status.state}." + ("" if status.reason is None else f" {status.reason}")
+        for status in behind
+        if status.state != "up to date"
+    ]
+    return Listing(records, behind, not (states or missing), [*states, *missing])

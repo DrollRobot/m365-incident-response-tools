@@ -42,6 +42,7 @@ STATUS = views.CaseStatus(
     missing_details=None,
     paused_reason=None,
     evidence=[USERS, UNLICENSED],
+    users_not_added=[],
 )
 SIGN_IN = {
     "id": "s1",
@@ -287,6 +288,25 @@ def test_status_says_why_collection_is_paused(command: Command) -> None:
     assert "Collection is paused. It expired." in command.run("status")[1]
 
 
+def test_status_shows_gaps_and_users_that_were_not_added(command: Command) -> None:
+    gap = views.Gap("2026-12-24T12:00:00Z", "2027-01-23T12:00:00Z")
+    evidence = views.EvidenceStatus(
+        "interactive_sign_ins", "interactive sign-ins", "a@x", "up to date", 1, None, None, [gap]
+    )
+    users = [
+        views.UserNotAdded("b@contoso.com", "queued", None),
+        views.UserNotAdded("c@contoso.com", "failed", "No network."),
+    ]
+    values = {**vars(STATUS), "evidence": [evidence], "users_not_added": users}
+    command.answer(views, "case_status", views.CaseStatus(**values))
+    lines = command.run("status")[1].splitlines()
+    assert lines[-3:] == [
+        "interactive sign-ins, a@x: not collected from 2026-12-24 12:00 to 2027-01-23 12:00.",
+        "b@contoso.com is queued: the user has not been looked up yet.",
+        "c@contoso.com was not added. No network. To try again: m365irt add user c@contoso.com",
+    ]
+
+
 def test_cases(command: Command) -> None:
     summaries = [
         views.CaseSummary("one", "contoso.com", True, True, "2026-12-24T08:00:00Z", None),
@@ -314,7 +334,7 @@ def test_no_cases(command: Command) -> None:
 def test_show_sign_ins_table(command: Command) -> None:
     good = {**SIGN_IN, "error_code": 0, "failure_reason": "Other."}
     unknown = {**SIGN_IN, "error_code": None, "failure_reason": None}
-    listing = views.Listing([SIGN_IN, good, unknown], [USERS], complete=True)
+    listing = views.Listing([SIGN_IN, good, unknown], [USERS], complete=True, missing=[])
     command.answer(views, "show_sign_ins", listing)
     code, out, err = command.run("show sign-ins")
     header, first, second, third = out.splitlines()
@@ -329,7 +349,7 @@ def test_show_sign_ins_table(command: Command) -> None:
 
 def test_sign_in_with_older_versions_is_marked(command: Command) -> None:
     records = [{**SIGN_IN, "versions": 2}, SIGN_IN]
-    listing = views.Listing(records, [USERS], complete=True)
+    listing = views.Listing(records, [USERS], complete=True, missing=[])
     command.answer(views, "show_sign_ins", listing)
     header, changed, unchanged = command.run("show sign-ins")[1].splitlines()
     assert header.endswith("  VERSIONS")
@@ -337,8 +357,10 @@ def test_sign_in_with_older_versions_is_marked(command: Command) -> None:
 
 
 def test_escape_codes_stay_unchanged_in_json(command: Command) -> None:
-    command.answer(views, "show_sign_ins", views.Listing([SIGN_IN], [USERS], complete=True))
-    command.answer(views, "show_users", views.Listing([USER], [USERS], complete=True))
+    command.answer(
+        views, "show_sign_ins", views.Listing([SIGN_IN], [USERS], complete=True, missing=[])
+    )
+    command.answer(views, "show_users", views.Listing([USER], [USERS], complete=True, missing=[]))
     for line in ("show sign-ins", "show users"):
         code, out, _ = command.run(f"{line} --json")
         assert code == 0
@@ -348,7 +370,7 @@ def test_escape_codes_stay_unchanged_in_json(command: Command) -> None:
 
 
 def test_show_users_table(command: Command) -> None:
-    command.answer(views, "show_users", views.Listing([USER], [USERS], complete=True))
+    command.answer(views, "show_users", views.Listing([USER], [USERS], complete=True, missing=[]))
     _, out, _ = command.run("show users --case case")
     row = out.splitlines()[1]
     assert row.startswith("a@contoso.com  ")
@@ -357,7 +379,8 @@ def test_show_users_table(command: Command) -> None:
 
 
 def test_incomplete_list_warns(command: Command) -> None:
-    listing = views.Listing([], [USERS, UNLICENSED], complete=False)
+    missing = ["interactive sign-ins, a@contoso.com: unavailable. P1."]
+    listing = views.Listing([], [USERS, UNLICENSED], complete=False, missing=missing)
     command.answer(views, "show_sign_ins", listing)
     warning = (
         "WARNING: This list is incomplete. interactive sign-ins, a@contoso.com: unavailable. P1.\n"
@@ -385,7 +408,7 @@ def time(hour: int = 0, minute: int = 0, second: int = 0) -> datetime:
     ],
 )
 def test_filters(command: Command, text: str, since: datetime, until: datetime) -> None:
-    command.answer(views, "show_sign_ins", views.Listing([], [], complete=True))
+    command.answer(views, "show_sign_ins", views.Listing([], [], complete=True, missing=[]))
     line = f"show sign-ins --user a --ip 192.0.2.1 --since {text} --until {text} --failed"
     assert command.run(line)[0] == 0
     filters = {"user": "a", "ip": "192.0.2.1", "since": since, "until": until, "failed": True}
@@ -401,8 +424,13 @@ JSON_COMMANDS: list[tuple[str, object, str, object]] = [
     ("close", operations, "close_case", operations.Closed("case", cache_kept=True)),
     ("status", views, "case_status", STATUS),
     ("cases", views, "list_cases", []),
-    ("show users", views, "show_users", views.Listing([USER], [USERS], complete=True)),
-    ("show sign-ins", views, "show_sign_ins", views.Listing([SIGN_IN], [USERS], complete=True)),
+    ("show users", views, "show_users", views.Listing([USER], [USERS], complete=True, missing=[])),
+    (
+        "show sign-ins",
+        views,
+        "show_sign_ins",
+        views.Listing([SIGN_IN], [USERS], complete=True, missing=[]),
+    ),
     ("delete-cache", operations, "delete_disk_cache", None),
 ]
 
@@ -445,7 +473,7 @@ def test_reader_that_stops_early_is_not_an_error(
     detached: list[bool] = []
     monkeypatch.setattr(cli, "_print_table", stop)
     monkeypatch.setattr(cli, "_detach_stdout", lambda: detached.append(True))
-    command.answer(views, "show_users", views.Listing([USER], [USERS], complete=True))
+    command.answer(views, "show_users", views.Listing([USER], [USERS], complete=True, missing=[]))
     assert command.run("show users") == (1, "", "")
     assert detached == [True]
 
@@ -457,7 +485,7 @@ def test_text_outside_the_terminals_encoding_is_escaped(
     narrow = io.TextIOWrapper(raw, encoding="ascii")
     monkeypatch.setattr(sys, "stdout", narrow)
     user = {**USER, "display_name": "J\u00f6rg"}
-    command.answer(views, "show_users", views.Listing([user], [USERS], complete=True))
+    command.answer(views, "show_users", views.Listing([user], [USERS], complete=True, missing=[]))
     assert cli.main(["show", "users"]) == 0
     narrow.flush()
     assert rb"J\xf6rg" in raw.getvalue()

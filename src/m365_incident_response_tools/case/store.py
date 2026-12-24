@@ -65,7 +65,8 @@ CREATE TABLE requests (
     created_at TEXT NOT NULL,
     finished_at TEXT,
     error TEXT,
-    result TEXT
+    result TEXT,
+    seen INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE fetches (
     id INTEGER PRIMARY KEY,
@@ -306,6 +307,8 @@ class CaseStore:
         store = cls(folder, cls._connect(path))
         try:
             version = store.connection.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:  # set in the same transaction that creates the tables
+                raise CaseError(f"The case in {folder} is not complete: creating it did not end.")
             if version > SCHEMA_VERSION:
                 raise CaseError(
                     f"The case in {folder} was made by a newer version of this tool. "
@@ -461,6 +464,22 @@ class CaseStore:
         )
         return [_request(row) for row in rows]
 
+    def unanswered_users(self) -> list[Request]:
+        """Return the requests to add a user whose outcome no command has shown.
+
+        Those are the ones that are still open, and the ones that failed after the command had
+        stopped waiting. The oldest comes first.
+        """
+        rows = self.connection.execute(
+            "SELECT * FROM requests WHERE kind = 'add_user' AND NOT seen "
+            "AND (finished_at IS NULL OR error IS NOT NULL) ORDER BY id"
+        )
+        return [_request(row) for row in rows]
+
+    def set_seen(self, number: int) -> None:
+        """Record that a command has the answer to a request."""
+        self.connection.execute("UPDATE requests SET seen = 1 WHERE id = ?", (number,))
+
     def finish_request(
         self, number: int, *, error: str | None = None, result: dict[str, Any] | None = None
     ) -> None:
@@ -510,6 +529,7 @@ class CaseStore:
 def _request(row: sqlite3.Row) -> Request:
     """Build a request from its row."""
     fields = dict(row)
+    del fields["seen"]
     result = fields["result"]
     return Request(
         **{

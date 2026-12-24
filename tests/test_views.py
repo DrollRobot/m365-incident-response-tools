@@ -49,7 +49,10 @@ class Prepared:
         reason: str | None = None,
     ) -> None:
         """Record a fetch that brought *records*. Without an outcome, it still runs."""
-        number = self.evidence.start_fetch(kind, None if target is None else target.id, None, None)
+        start = None if kind.lookback is None else self.now - kind.lookback
+        number = self.evidence.start_fetch(
+            kind, None if target is None else target.id, start, start and self.now
+        )
         if records:
             body = json.dumps(records).encode()
             response = RawResponse("https://x", to_text(self.now), 200, {}, body, None)
@@ -265,9 +268,79 @@ def test_filters(filled: Prepared, filters: dict[str, Any], expected: list[str])
 
 
 def test_listing_says_which_evidence_is_behind_it(filled: Prepared) -> None:
-    listing = views.show_sign_ins(filled.settings, None, user="a@contoso.com")
+    with collector_lock(filled.case.folder):
+        listing = views.show_sign_ins(filled.settings, None, user="a@contoso.com")
     assert [status.target for status in listing.evidence] == ["a@contoso.com"]
+    assert (listing.complete, listing.missing) == (True, [])
+
+
+def test_stopped_collector_makes_the_list_incomplete(filled: Prepared) -> None:
+    listing = views.show_sign_ins(filled.settings, None)
+    assert listing.complete is False
+    (text,) = listing.missing
+    assert "collector is not running" in text
+    assert "2026-12-24 12:00" in text
+    assert "m365irt open --case case" in text
+
+
+FIRST = NOW - timedelta(days=30)
+
+
+@pytest.mark.parametrize(
+    ("filters", "missing"),
+    [
+        ({}, None),
+        ({"since": FIRST, "until": NOW}, None),
+        ({"since": FIRST - timedelta(days=1)}, "before 2026-11-24 12:00"),
+        ({"until": FIRST - timedelta(days=1)}, "before 2026-11-24 12:00"),
+        ({"since": NOW + timedelta(hours=1)}, "after 2026-12-24 12:00"),
+        ({"until": NOW + timedelta(hours=1)}, "after 2026-12-24 12:00"),
+    ],
+)
+def test_period_that_was_not_collected_is_reported(
+    prepared: Prepared, filters: dict[str, Any], missing: str | None
+) -> None:
+    prepared.fetch(INTERACTIVE_SIGN_INS, prepared.target(), "succeeded")
+    prepared.case.set_closed("2026-12-24T12:30:00Z")
+    listing = views.show_sign_ins(prepared.settings, "case", **filters)
+    assert listing.complete is (missing is None)
+    assert len(listing.missing) == (missing is not None)
+    if missing is not None:
+        assert missing in listing.missing[0]
+
+
+def test_end_in_the_future_is_no_gap_while_the_collector_runs(prepared: Prepared) -> None:
+    prepared.fetch(INTERACTIVE_SIGN_INS, prepared.target(), "succeeded")
+    with collector_lock(prepared.case.folder):
+        listing = views.show_sign_ins(prepared.settings, None, until=NOW + timedelta(hours=9))
     assert listing.complete is True
+
+
+def test_gap_between_fetches_is_reported(prepared: Prepared) -> None:
+    target = prepared.target()
+    prepared.fetch(INTERACTIVE_SIGN_INS, target, "succeeded")
+    prepared.now += timedelta(days=60)
+    prepared.fetch(INTERACTIVE_SIGN_INS, target, "succeeded")
+    gap = views.Gap("2026-12-24T12:00:00Z", "2027-01-23T12:00:00Z")
+    assert prepared.status(INTERACTIVE_SIGN_INS).gaps == [gap]
+    expected: list[tuple[dict[str, Any], bool]] = [
+        ({}, False),
+        ({"since": NOW + timedelta(days=5), "until": NOW + timedelta(days=6)}, False),
+        ({"until": NOW - timedelta(days=1)}, True),
+        ({"since": NOW + timedelta(days=31)}, True),
+    ]
+    with collector_lock(prepared.case.folder):
+        for filters, complete in expected:
+            listing = views.show_sign_ins(prepared.settings, None, **filters)
+            assert listing.complete is complete, filters
+
+
+def test_overlapping_fetches_leave_no_gap(prepared: Prepared) -> None:
+    target = prepared.target()
+    for _ in range(3):
+        prepared.fetch(INTERACTIVE_SIGN_INS, target, "succeeded")
+        prepared.now += timedelta(minutes=5)
+    assert prepared.status(INTERACTIVE_SIGN_INS).gaps == []
 
 
 def test_missing_license_is_not_an_empty_list(prepared: Prepared) -> None:

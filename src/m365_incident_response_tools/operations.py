@@ -174,6 +174,7 @@ def wait_for_answer(case: CaseStore, number: int, *, seconds: float | None = Non
         running = is_running(case.folder)
         request = case.request(number)
         if request.finished_at is not None:
+            case.set_seen(number)
             if request.error is not None:
                 raise CaseError(request.error)
             return request

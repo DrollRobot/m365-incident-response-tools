@@ -13,10 +13,10 @@ import pytest
 from azure_auth import NetworkError, Tenant
 from azure_auth.clouds import COMMERCIAL
 
-from m365_incident_response_tools import operations
+from m365_incident_response_tools import operations, views
 from m365_incident_response_tools.case.evidence_store import EvidenceStore
 from m365_incident_response_tools.case.store import CaseStore, SignInOptions
-from m365_incident_response_tools.collector.fetching import SignInNeeded
+from m365_incident_response_tools.collector.fetching import SignInNeeded, Unreachable
 from m365_incident_response_tools.collector.process import is_running
 from m365_incident_response_tools.config import Settings
 from m365_incident_response_tools.errors import CaseError
@@ -244,6 +244,30 @@ def test_slow_lookup_is_queued(desk: Desk) -> None:
     added = operations.add_user(desk.settings, None, "a@contoso.com", wait=0.05)
     assert (added.user, added.state) == ("a@contoso.com", "queued")
     desk.session.hold.set()
+
+
+def test_status_shows_what_came_of_a_queued_user(desk: Desk) -> None:
+    desk.open()
+
+    def not_added() -> list[views.UserNotAdded]:
+        return views.case_status(desk.settings, None).users_not_added
+
+    desk.session.hold = asyncio.Event()
+    desk.session.fail_once("/users/a@", Unreachable("The network is down"))
+    operations.add_user(desk.settings, None, "a@contoso.com", wait=0.05)
+    assert not_added() == [views.UserNotAdded("a@contoso.com", "queued", None)]
+    desk.session.hold.set()
+    failed = views.UserNotAdded("a@contoso.com", "failed", "The network is down")
+    wait_until(lambda: not_added() == [failed])
+    operations.add_user(desk.settings, None, "A@contoso.com")
+    assert not_added() == []
+
+
+def test_failure_that_the_command_reported_is_not_repeated_by_status(desk: Desk) -> None:
+    desk.open()
+    with pytest.raises(CaseError, match="no user"):
+        operations.add_user(desk.settings, None, "x@contoso.com")
+    assert views.case_status(desk.settings, None).users_not_added == []
 
 
 def test_fetch_one_or_every_target(desk: Desk) -> None:
