@@ -30,6 +30,10 @@ class Unreachable(Exception):
     """Microsoft could not be reached, or did not answer."""
 
 
+class FetchStopped(Exception):
+    """The collector stops, so no further page is requested."""
+
+
 class Refused(Exception):
     """Microsoft answered with an error status.
 
@@ -67,6 +71,7 @@ class Session(Protocol):
             SignInNeeded: If somebody must sign in first.
             Refused: If Microsoft answered with an error status.
             Unreachable: If there was no answer.
+            FetchStopped: If the collector stops.
         """
         ...
 
@@ -161,6 +166,8 @@ async def run_fetch(
         if error.response is not None:
             store.save_error_response(fetch_id, error.response)
         store.finish_fetch(fetch_id, *_refusal(evidence, error))
+    except FetchStopped as error:
+        store.finish_fetch(fetch_id, "interrupted", str(error))
     except (Unreachable, _UnreadableAnswer) as error:
         store.finish_fetch(fetch_id, "failed", str(error))
     else:

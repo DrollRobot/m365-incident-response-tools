@@ -136,7 +136,7 @@ class GraphSession:
             granted = await self._granted(client)
         except NetworkError as error:
             raise Unreachable(str(error)) from error
-        except (AuthError, ValueError) as error:
+        except (AuthError, ValueError, OSError) as error:  # OSError: the disk cache's file
             raise SignInNeeded(_explain(error)) from error
         finally:
             gate.allowed = False

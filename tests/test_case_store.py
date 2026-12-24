@@ -144,3 +144,22 @@ def test_times_are_utc_text_without_fractions() -> None:
     assert times.to_text(moment) == "2026-12-24T08:05:09Z"
     assert times.from_text("2026-12-24T08:05:09Z") == datetime(2026, 12, 24, 8, 5, 9, tzinfo=UTC)
     assert times.utc_now().tzinfo is UTC
+
+
+def test_full_disk_is_reported_as_such(tmp_path: Path) -> None:
+    with make_case(tmp_path) as case:
+        pages = case.connection.execute("PRAGMA page_count").fetchone()[0]
+        case.connection.execute(f"PRAGMA max_page_count = {pages}")
+
+        def fill() -> None:
+            with case.transaction() as change:
+                for _ in range(1000):
+                    change.execute(
+                        "INSERT INTO requests (kind, payload, created_at) VALUES ('', ?, '')",
+                        ("x" * 1000,),
+                    )
+
+        with pytest.raises(sqlite3.OperationalError, match="full"):
+            fill()
+        assert case.open_requests() == []
+        assert not case.connection.in_transaction

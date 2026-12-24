@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from datetime import datetime, timedelta
@@ -10,6 +11,7 @@ from urllib.parse import unquote
 
 from m365_incident_response_tools.case.evidence_store import RawResponse
 from m365_incident_response_tools.collector.fetching import Refused
+from m365_incident_response_tools.collector.session import CONDITIONAL_ACCESS_SCOPE, SignedIn
 from m365_incident_response_tools.times import from_text, to_text, utc_now
 
 BASE = "https://graph.microsoft.com/beta"
@@ -67,16 +69,37 @@ class FakeSession:
         self.page_size = page_size
         self.urls: list[str] = []
         self.failures: list[tuple[str, Exception]] = []
+        self.sign_in_error: Exception | None = None
+        self.signed_in = SignedIn(ACCOUNT, None, frozenset({CONDITIONAL_ACCESS_SCOPE}))
+        self.sign_ins_made: list[bool] = []
+        self.hold: asyncio.Event | None = None
+        self.closed = False
         self._lists: dict[str, list[dict[str, Any]]] = {}
 
     def fail_once(self, part_of_url: str, error: Exception) -> None:
         """Raise *error* for the next request whose decoded URL holds *part_of_url*."""
         self.failures.append((part_of_url, error))
 
+    async def sign_in(self, *, consent: bool = False) -> SignedIn:
+        """Sign in, or raise ``sign_in_error``."""
+        self.sign_ins_made.append(consent)
+        if self.sign_in_error is not None:
+            raise self.sign_in_error
+        return self.signed_in
+
+    async def flush(self) -> None:
+        """Do nothing: there is no cache."""
+
+    async def aclose(self) -> None:
+        """Record that the session was closed."""
+        self.closed = True
+
     async def get(self, url: str) -> RawResponse:
-        """Answer one request."""
+        """Answer one request, once ``hold`` is set if there is one."""
         decoded = unquote(url)
         self.urls.append(decoded)
+        if self.hold is not None:
+            await self.hold.wait()
         for failure in self.failures:
             if failure[0] in decoded:
                 self.failures.remove(failure)
