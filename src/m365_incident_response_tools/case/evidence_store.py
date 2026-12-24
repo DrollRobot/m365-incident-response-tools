@@ -6,6 +6,7 @@ import hashlib
 import json
 import sqlite3
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -63,9 +64,15 @@ class Fetch:
 class EvidenceStore:
     """The evidence part of a case database."""
 
-    def __init__(self, case: CaseStore) -> None:
-        """Work in *case*, which stays the caller's to close."""
+    def __init__(self, case: CaseStore, *, now: Callable[[], datetime] = utc_now) -> None:
+        """Work in *case*, which stays the caller's to close.
+
+        Args:
+            case: The open case.
+            now: Returns the current time.
+        """
         self.case = case
+        self._now = now
 
     # ---------------------------------------------------------------- fetches
 
@@ -95,7 +102,7 @@ class EvidenceStore:
                 target_id,
                 None if period_start is None else to_text(period_start),
                 None if period_end is None else to_text(period_end),
-                to_text(utc_now()),
+                to_text(self._now()),
             ),
         )
         assert cursor.lastrowid is not None  # noqa: S101 (an INSERT always sets it)
@@ -111,7 +118,7 @@ class EvidenceStore:
         """
         self.case.connection.execute(
             "UPDATE fetches SET finished_at = ?, outcome = ?, reason = ? WHERE id = ?",
-            (to_text(utc_now()), outcome, reason, fetch_id),
+            (to_text(self._now()), outcome, reason, fetch_id),
         )
 
     def interrupt_running(self) -> None:
@@ -119,8 +126,15 @@ class EvidenceStore:
         self.case.connection.execute(
             "UPDATE fetches SET finished_at = ?, outcome = 'interrupted', "
             "reason = 'The collector stopped' WHERE outcome = 'running'",
-            (to_text(utc_now()),),
+            (to_text(self._now()),),
         )
+
+    def fetch(self, fetch_id: int) -> Fetch:
+        """Return one fetch as it is now."""
+        row = self.case.connection.execute(
+            "SELECT * FROM fetches WHERE id = ?", (fetch_id,)
+        ).fetchone()
+        return Fetch(**dict(row))
 
     def last_fetch(self, evidence: EvidenceType, target_id: int | None) -> Fetch | None:
         """Return the newest fetch of a kind of evidence for a target, if there is one."""
