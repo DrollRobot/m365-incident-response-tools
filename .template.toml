@@ -4,11 +4,11 @@
 # Edit [values], [features] and [overrides] by hand.
 #
 # To bring in the template's later changes, commit your work, then run its sync
-# tool from a checkout of the template (here, ../template):
+# tool from a checkout of the template (here, ../python_repo_template):
 #
-#   git -C ../template pull
-#   uv run ../template/scripts/template_sync.py check .     # what would change
-#   uv run ../template/scripts/template_sync.py update .    # apply it, then review
+#   git -C ../python_repo_template pull
+#   uv run ../python_repo_template/scripts/template_sync.py check .     # what would change
+#   uv run ../python_repo_template/scripts/template_sync.py update .    # apply it, then review
 #
 # To keep this file out of the project's history, `git rm --cached` it and move
 # it to .local/, which .gitignore ignores; a fresh clone then needs its own copy.
@@ -17,8 +17,8 @@
 # project loose from it, delete this file.
 
 [template]
-url = "git@github_drollrobot:DrollRobot/python_repo_template.git"
-commit = "051c1dee94e555fa339b7d8525772b96767a58d0"
+url = "git@github_drollrobot:DrollRobot/python-repo-template.git"
+commit = "fc1354d57dd50debc67976bd27c003857523ba42"
 
 [values]
 # One entry per token the template substitutes, in file contents and paths.
@@ -36,6 +36,8 @@ repo_owner = "DrollRobot"
 # switching one after an update has applied it is largely manual.
 # MkDocs site published to GitHub Pages
 mkdocs = true
+# publish the docs site to GitHub Pages: public, even for a private repo
+github_pages = true
 # per-user config.toml package: schema, config CLI, resolver
 config_system = true
 # secret backends behind the config system
@@ -52,8 +54,6 @@ remote_disposable_scripts = true
 ascii_only = true
 # SECURITY.md
 security_policy = true
-# CONTRIBUTING.md
-contributing_guide = true
 # scheduled Azure Container Apps job: image, image workflow, setup script
 container_job = false
 # the project's license
@@ -66,6 +66,12 @@ license_apache = false
 license_gnu = false
 # proprietary license, all rights reserved
 license_proprietary = false
+# logging setup: terminal, file, memory and end-of-run outputs
+logging = true
+# merge Dependabot security fixes on their own once CI passes
+security_automerge = false
+# cut a patch release with each security fix that reaches users
+security_autorelease = false
 
 [overrides]
 # Per-file strategy overrides, keyed by path as listed in the template's

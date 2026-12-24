@@ -5,15 +5,20 @@ repo_url: https://github.com/DrollRobot/m365-incident-response-tools
 
 theme:
   name: material
+  font: false                 # system fonts: no font requests to Google
   features:
     - navigation.sections     # collapsible sections in left nav
     - navigation.expand       # expand all by default
     - content.code.copy       # copy button on code blocks
     - search.highlight
 
-# FIXME: update nav to match your actual docs pages
+# FIXME: add each docs page you write to the nav
 nav:
   - Home: index.md
+  - Getting started: getting-started.md
+  - Configuration: configuration.md
+  - Usage: usage.md
+  - Development: development.md
   - Reference: reference/m365_incident_response_tools.md
 
 markdown_extensions:

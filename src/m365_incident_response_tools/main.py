@@ -42,7 +42,13 @@ def main() -> None:
         help="FIXME: describe this argument (default: 1)",
     )
 
+    from m365_incident_response_tools import log
+
+    log.add_verbosity_arguments(parser)
+
     args = parser.parse_args()
+    # Before anything else, so every later message and error is logged.
+    log.configure_logging(terminal=log.TerminalOutput(level=log.terminal_level(args)))
 
     from m365_incident_response_tools.config import load_settings
 

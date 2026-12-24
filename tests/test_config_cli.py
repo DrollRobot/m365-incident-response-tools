@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +69,24 @@ def test_path_prints_config_location(config_dir: Path, capsys: pytest.CaptureFix
 
 # --- open ----------------------------------------------------------------------------
 
+# open opens the config file with os.startfile on Windows, the open command on macOS, and
+# xdg-open on every other platform. Each test of one way runs only on the platforms that
+# use it.
+windows_only = pytest.mark.skipif(
+    sys.platform != "win32", reason="os.startfile exists only on Windows"
+)
+macos_only = pytest.mark.skipif(
+    sys.platform != "darwin", reason="the open command is used only on macOS"
+)
+xdg_open_only = pytest.mark.skipif(
+    sys.platform in ("win32", "darwin"),
+    reason="xdg-open is used only on platforms other than Windows and macOS",
+)
+not_windows = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="Windows opens the file with os.startfile, not with an opener program",
+)
+
 
 def _fake_run(calls: list[list[str]], returncode: int = 0) -> Any:
     """Stand-in for ``subprocess.run`` that records argv instead of launching."""
@@ -86,45 +105,50 @@ def test_open_missing_file_points_at_init(capsys: pytest.CaptureFixture[str]) ->
     assert "init" in err
 
 
+@windows_only
 def test_open_on_windows_uses_startfile(monkeypatch: pytest.MonkeyPatch, config_dir: Path) -> None:
     path = config_dir / "config.toml"
     path.write_text('name = "n"\n', encoding="utf-8")
     opened: list[Path] = []
-    monkeypatch.setattr("sys.platform", "win32")
-    monkeypatch.setattr("os.startfile", opened.append, raising=False)
+    monkeypatch.setattr("os.startfile", opened.append)
     assert cli.main(["open"]) == 0
     assert opened == [path]
 
 
-@pytest.mark.parametrize(("platform", "opener"), [("darwin", "open"), ("linux", "xdg-open")])
-def test_open_on_posix_runs_the_platform_opener(
-    monkeypatch: pytest.MonkeyPatch, config_dir: Path, platform: str, opener: str
+@pytest.mark.parametrize(
+    "opener",
+    [
+        pytest.param("open", id="macos", marks=macos_only),
+        pytest.param("xdg-open", id="other", marks=xdg_open_only),
+    ],
+)
+def test_open_off_windows_runs_the_platform_opener(
+    monkeypatch: pytest.MonkeyPatch, config_dir: Path, opener: str
 ) -> None:
     path = config_dir / "config.toml"
     path.write_text('name = "n"\n', encoding="utf-8")
     calls: list[list[str]] = []
-    monkeypatch.setattr("sys.platform", platform)
     monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr("subprocess.run", _fake_run(calls))
     assert cli.main(["open"]) == 0
     assert calls == [[f"/usr/bin/{opener}", str(path)]]
 
 
+@xdg_open_only
 def test_open_without_opener_installed_is_actionable(
     monkeypatch: pytest.MonkeyPatch, config_dir: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (config_dir / "config.toml").write_text('name = "n"\n', encoding="utf-8")
-    monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.setattr("shutil.which", lambda name: None)
     assert cli.main(["open"]) == 1
     assert "'xdg-open' not found" in capsys.readouterr().err
 
 
+@not_windows
 def test_open_opener_failure_is_reported(
     monkeypatch: pytest.MonkeyPatch, config_dir: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (config_dir / "config.toml").write_text('name = "n"\n', encoding="utf-8")
-    monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr("subprocess.run", _fake_run([], returncode=4))
     assert cli.main(["open"]) == 1
