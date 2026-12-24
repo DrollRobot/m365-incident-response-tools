@@ -330,6 +330,40 @@ def test_entra_outage_during_get_does_not_ask_for_a_sign_in(
         run(DIRECT, graph, use)
 
 
+def test_unreadable_disk_cache_during_get_does_not_stop_the_collector(
+    entra: FakeEntra, graph: Graph, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entra.expires_in = 0
+
+    def fail(*_: Any) -> Any:
+        raise PermissionError(13, "The cache file is in use")
+
+    async def use(session: GraphSession) -> None:
+        await session.sign_in()
+        monkeypatch.setattr(entra, "answer", fail)
+        await session.get("/users")
+
+    with pytest.raises(Unreachable, match="in use"):
+        run(DIRECT, graph, use)
+
+
+def test_locked_disk_cache_does_not_fail_the_flush(
+    entra: FakeEntra, graph: Graph, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def fail() -> None:
+        raise RuntimeError("LockError")  # what msal-extensions raises is a RuntimeError
+
+    async def use(session: GraphSession) -> None:
+        await session.sign_in()
+        assert session._client is not None
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(type(session._client.auth.aio), "flush_cache", lambda _: fail())
+            await session.flush()
+
+    run(DIRECT, graph, use)
+    assert "LockError" in caplog.text
+
+
 def test_nothing_but_get_is_sent(entra: FakeEntra, graph: Graph) -> None:
     async def use(session: GraphSession) -> None:
         await session.sign_in(consent=True)

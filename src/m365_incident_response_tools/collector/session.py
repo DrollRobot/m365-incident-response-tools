@@ -252,13 +252,15 @@ class GraphSession:
             raise SignInNeeded("Nobody has signed in yet")
         try:
             response = await client.request("GET", url)
+            account = client.auth.username_for(client)
         except GraphError as error:
             raise self._refused(client, url, error) from error
         except AuthError as error:
             if _entra_failed(error):
                 raise Unreachable(str(error)) from error
             raise SignInNeeded(_explain(error)) from error
-        except (NetworkError, ValueError) as error:  # ValueError: a link to another host
+        except (NetworkError, OSError, ValueError) as error:
+            # OSError: the disk cache's file. ValueError: a link to another host.
             raise Unreachable(str(error)) from error
         return RawResponse(
             url=str(response.request.url),
@@ -266,7 +268,7 @@ class GraphSession:
             status=response.status_code,
             headers={name.lower(): value for name, value in response.headers.items()},
             body=response.content,
-            account=client.auth.username_for(client),
+            account=account,
         )
 
     @staticmethod
@@ -297,8 +299,8 @@ class GraphSession:
             return
         try:
             await self._client.auth.aio.flush_cache()
-        except (AuthError, OSError) as error:
-            _LOGGER.warning("The sign-in could not be written to the disk cache: %s", error)
+        except Exception as error:  # the cache's lock raises a RuntimeError
+            _LOGGER.warning("The sign-in could not be written to the disk cache: %r", error)
 
     async def aclose(self) -> None:
         """Write the disk cache and close every connection."""
