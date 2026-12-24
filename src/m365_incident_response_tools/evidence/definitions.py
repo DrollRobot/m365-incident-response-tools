@@ -69,6 +69,8 @@ class EvidenceType:
         columns: The searchable properties.
         first_url: Returns the URL of the first page, relative to Graph's beta endpoint, for a
             target and the start of the period.
+        target_column: The column that holds the target's object ID, or None for evidence of
+            the whole tenant.
         single_object: Whether a response is one record, not a page of them.
         limited: Whether Microsoft's low request limit for sign-in logs applies.
         lookback: The period of the first fetch, or None when it has no period.
@@ -82,6 +84,7 @@ class EvidenceType:
     repeats: bool
     columns: tuple[Column, ...]
     first_url: Callable[[Target | None, datetime | None], str]
+    target_column: str | None = None
     single_object: bool = False
     limited: bool = False
     lookback: timedelta | None = None

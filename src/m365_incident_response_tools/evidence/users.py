@@ -69,5 +69,6 @@ TARGET_USER = EvidenceType(
     repeats=True,
     columns=_COLUMNS,
     first_url=_target_url,
+    target_column="record_id",
     single_object=True,
 )

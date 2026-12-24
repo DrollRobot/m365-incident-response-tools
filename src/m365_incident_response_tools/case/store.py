@@ -152,6 +152,10 @@ class Target:
     added_at: str
     note: str | None
 
+    def is_named(self, name: str) -> bool:
+        """Tell whether *name* is the target's username or object ID, in any letter case."""
+        return name.strip().lower() in (self.object_id, (self.username or "").lower())
+
 
 @dataclass(frozen=True)
 class Request:

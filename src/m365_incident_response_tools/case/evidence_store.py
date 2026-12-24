@@ -138,20 +138,24 @@ class EvidenceStore:
 
     def last_fetch(self, evidence: EvidenceType, target_id: int | None) -> Fetch | None:
         """Return the newest fetch of a kind of evidence for a target, if there is one."""
-        return self._newest_fetch(evidence, target_id, "%")
+        return self._newest_fetch(evidence, target_id, "true")
+
+    def last_ended(self, evidence: EvidenceType, target_id: int | None) -> Fetch | None:
+        """Return the newest fetch that is not running any more, if there is one."""
+        return self._newest_fetch(evidence, target_id, "outcome <> 'running'")
 
     def last_success(self, evidence: EvidenceType, target_id: int | None) -> Fetch | None:
         """Return the newest fetch that succeeded, if there is one."""
-        return self._newest_fetch(evidence, target_id, "succeeded")
+        return self._newest_fetch(evidence, target_id, "outcome = 'succeeded'")
 
     def _newest_fetch(
-        self, evidence: EvidenceType, target_id: int | None, outcome: str
+        self, evidence: EvidenceType, target_id: int | None, condition: str
     ) -> Fetch | None:
-        """Return the newest fetch whose outcome matches a LIKE pattern."""
+        """Return the newest fetch that meets an SQL condition."""
         row = self.case.connection.execute(
-            "SELECT * FROM fetches WHERE evidence = ? AND target_id IS ? AND outcome LIKE ? "
+            f"SELECT * FROM fetches WHERE evidence = ? AND target_id IS ? AND {condition} "  # noqa: S608
             "ORDER BY id DESC LIMIT 1",
-            (evidence.key, target_id, outcome),
+            (evidence.key, target_id),
         ).fetchone()
         return None if row is None else Fetch(**dict(row))
 

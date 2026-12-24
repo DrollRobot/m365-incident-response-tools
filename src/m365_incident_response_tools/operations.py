@@ -510,12 +510,7 @@ def fetch_now(settings: Settings, case: str | None, user: str | None) -> FetchQu
         target_id = None
         targets = store.targets()
         if user is not None:
-            wanted = user.strip().lower()
-            targets = [
-                target
-                for target in targets
-                if wanted in (target.object_id, (target.username or "").lower())
-            ]
+            targets = [target for target in targets if target.is_named(user)]
             if not targets:
                 raise CaseError(
                     f"{user.strip()} is not a target of this case. To add it: "

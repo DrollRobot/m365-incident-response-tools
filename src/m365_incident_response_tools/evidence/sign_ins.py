@@ -62,6 +62,7 @@ INTERACTIVE_SIGN_INS = EvidenceType(
         Column("session_id", ("sessionId",)),
     ),
     first_url=_first_url,
+    target_column="user_id",
     limited=True,
     lookback=timedelta(days=30),
 )
