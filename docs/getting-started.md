@@ -2,18 +2,49 @@
 
 ## Install
 
-<!-- FIXME: keep the install command that fits the package -->
+`m365irt` runs on Windows and Linux. Install [uv](https://docs.astral.sh/uv/), and then:
+
 ```bash
-uv tool install git+https://github.com/DrollRobot/m365-incident-response-tools.git   # a command-line tool
-uv add git+https://github.com/DrollRobot/m365-incident-response-tools.git            # a library
+uv tool install --managed-python git+https://github.com/DrollRobot/m365-incident-response-tools.git
 ```
 
-## Configure
+`--managed-python` makes uv use its own Python. The Python of some Linux distributions contains a
+version of SQLite with a bug that can damage a case, and `m365irt` refuses to run with it.
 
-<!-- FIXME: only the configuration required before the first run.
-     Delete this section if there is none. -->
+## What you need
 
-## First run
+- An account in the tenant with a role that can read sign-in logs, such as Security Reader or
+  Global Reader.
+- For sign-ins: Entra ID P1 or P2 in the tenant. Without it, Microsoft does not provide sign-in
+  logs to other programs. Users are collected without it.
 
-<!-- FIXME: one example of the most common use, with only the required arguments,
-     that works when copied -->
+The first time somebody uses this command in a tenant, Entra may ask an administrator to consent.
+[Usage](usage.md#what-consent-changes-in-the-tenant) explains what this changes.
+
+## First case
+
+Open a case with your account in the tenant. A browser window opens for the sign-in:
+
+```bash
+m365irt open --username admin@contoso.com
+```
+
+The download of all users starts at once, in the background. Add a user you want to investigate,
+and the download of the user's sign-ins of the last 30 days starts too:
+
+```bash
+m365irt add user jsmith@contoso.com
+```
+
+See how far the downloads are, and list the sign-ins:
+
+```bash
+m365irt status
+m365irt show sign-ins
+```
+
+New sign-ins are fetched every 5 minutes until you close the case:
+
+```bash
+m365irt close
+```
