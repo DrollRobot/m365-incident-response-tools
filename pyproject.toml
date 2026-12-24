@@ -1,11 +1,12 @@
 [project]
 name = "m365-incident-response-tools"
 version = "0.1.0"
-description = "" # FIXME
+description = "Collect and review Microsoft 365 evidence during an incident"
 readme = "README.md"
 requires-python = "==3.14.*"
 dependencies = [
     "azure-auth",
+    "filelock>=4.3,<5",
     "platformdirs>=4.3,<5",
     "tomlkit>=0.15,<0.16",
 ]
@@ -49,13 +50,15 @@ dev = [
 [tool.uv]
 # oldest uv that can install Python 3.15
 required-version = ">=0.13.7"
+# A system Python can have a SQLite with the bug that corrupts a WAL database (fixed in
+# 3.51.3), which the case database refuses. uv's own builds have a fixed one.
+python-preference = "only-managed"
 
 [tool.uv.sources]
 azure-auth = { git = "https://github.com/DrollRobot/azure-auth.git", tag = "v0.15.0" }
 
 [project.scripts]
-m365-incident-response-tools = "m365_incident_response_tools.main:main"
-m365-incident-response-tools-config = "m365_incident_response_tools.config.cli:main"
+m365irt = "m365_incident_response_tools.main:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
@@ -142,8 +145,6 @@ paths = [
 ]
 min_confidence = 60
 ignore_names = [
-    "tenant_id", #FIXME remove after config schema is updated
-    "client_id", #FIXME remove after config schema is updated
     # log.py's public interface, for projects to call
     "configure_logging",
     "memory_records",

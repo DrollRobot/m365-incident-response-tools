@@ -48,7 +48,7 @@ secret-storage machinery (``secrets.py``) is imported lazily and only on
 paths that need it, so with no secret fields in the schema this CLI runs
 with that machinery deleted from the package.
 
-Exposed as the ``m365-incident-response-tools-config`` console script and as
+Run as ``m365irt config``, and as
 ``python -m m365_incident_response_tools.config``. Writes go through ``tomlkit`` so
 user comments in config.toml survive edits; secret values never touch the
 file and are never accepted as command-line arguments (shell history).

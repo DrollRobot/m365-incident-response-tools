@@ -47,8 +47,8 @@ APP_NAME = "m365_incident_response_tools"
 # so the field 'tenant_id' is overridden by <ENV_PREFIX>TENANT_ID.
 ENV_PREFIX = APP_NAME.upper() + "_"
 
-# Name of the config CLI's console script, used in error messages.
-CLI_NAME = APP_NAME.replace("_", "-") + "-config"
+# How the config CLI is run, used in its help and in error messages.
+CLI_NAME = "m365irt config"
 
 # Credential-backend policy: "none". This package stores no secrets, so the
 # schema declares no secret fields (a secret field would resolve from
@@ -144,12 +144,21 @@ class Settings:
     treat instances as immutable value objects.
     """
 
-    # FIXME: replace these example fields with your project's options.
-    tenant_id: str = option(help="Entra tenant ID")  # required
-    client_id: str = option(help="App registration client ID")
-    api_url: str = option(  # optional: default_value used when unset
-        default_value="https://example.invalid",
-        help="Base URL of the API this tool calls",
+    cases_dir: str = option(
+        default_value="",
+        help="Folder that holds the cases, on a local disk; empty uses the user data folder",
+    )
+    partner_username: str = option(
+        default_value="",
+        help="Partner account that --partner uses when no account is given with it",
+    )
+    cache: str = option(
+        default_value="memory",
+        help="Where sign-ins are kept: memory, or disk to keep them, encrypted, between runs",
+    )
+    fetch_minutes: int = option(
+        default_value=5,
+        help="Minutes between two fetches of the same evidence while a case is open",
     )
 
 

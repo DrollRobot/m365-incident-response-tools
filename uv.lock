@@ -560,6 +560,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "azure-auth" },
+    { name = "filelock" },
     { name = "platformdirs" },
     { name = "tomlkit" },
 ]
@@ -613,6 +614,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "azure-auth", git = "https://github.com/DrollRobot/azure-auth.git?tag=v0.15.0" },
+    { name = "filelock", specifier = ">=4.3,<5" },
     { name = "platformdirs", specifier = ">=4.3,<5" },
     { name = "tomlkit", specifier = ">=0.15,<0.16" },
 ]

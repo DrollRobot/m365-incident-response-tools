@@ -5,7 +5,7 @@ Public API::
     from m365_incident_response_tools.config import Settings, load_settings
 
     settings = load_settings(profile="contoso")
-    settings.api_url
+    settings.fetch_minutes
 
 Values live in a per-user ``config.toml`` (see ``paths.py`` for the
 OS-specific location). This package stores no secrets: the secret-storage

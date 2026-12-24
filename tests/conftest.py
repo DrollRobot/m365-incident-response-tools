@@ -175,14 +175,3 @@ def settings() -> Settings:
     vars) when required values are missing.
     """
     return load_settings()
-
-
-# ---------------------------------------------------------------------------
-# FIXME: add project-specific fixtures below
-# ---------------------------------------------------------------------------
-# Example (secrets resolve through the credential backend automatically):
-#
-# @pytest.fixture(scope="session")
-# def client(settings: Settings) -> MyClient:
-#     """Return a client configured for live tests."""
-#     return MyClient(base_url=settings.api_url, secret=settings.client_secret)
