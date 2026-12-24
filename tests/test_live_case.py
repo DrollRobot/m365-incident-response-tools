@@ -36,6 +36,9 @@ def cases(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     folder = tmp_path / "cases"
     monkeypatch.setenv(CONFIG_DIR_ENV, str(tmp_path / "config"))
     monkeypatch.setenv(f"{ENV_PREFIX}CASES_DIR", str(folder))
+    # Microsoft sometimes answers 429 for longer than azure-auth retries. The next fetch then
+    # has to succeed, and this makes it start within the time the test waits.
+    monkeypatch.setenv(f"{ENV_PREFIX}FETCH_MINUTES", "1")
     yield folder
     log.remove_managed_handlers()
     # After a failure, the collector still runs.
