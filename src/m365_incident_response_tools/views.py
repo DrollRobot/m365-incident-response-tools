@@ -22,7 +22,12 @@ from m365_incident_response_tools.errors import CaseError
 from m365_incident_response_tools.evidence.definitions import EvidenceType
 from m365_incident_response_tools.evidence.registry import EVIDENCE, for_target
 from m365_incident_response_tools.evidence.sign_ins import INTERACTIVE_SIGN_INS
-from m365_incident_response_tools.evidence.users import ALL_USERS, TARGET_USER
+from m365_incident_response_tools.evidence.users import (
+    ALL_USERS,
+    PASSWORD_CHANGES,
+    TARGET_PASSWORD_CHANGE,
+    TARGET_USER,
+)
 from m365_incident_response_tools.operations import resolve_case
 from m365_incident_response_tools.times import to_text
 
@@ -283,7 +288,10 @@ def _count(store: CaseStore, evidence: EvidenceType, target: Target | None) -> i
 
 
 def show_users(settings: Settings, case: str | None) -> Listing:
-    """List the collected users by username.
+    """List the collected users by username, with the date of their last password change.
+
+    The date is in ``last_password_change``. It is not part of ``raw``, because Microsoft sends
+    it separately.
 
     Args:
         settings: The settings.
@@ -296,13 +304,22 @@ def show_users(settings: Settings, case: str | None) -> Listing:
         CaseError: If the case cannot be found or read.
     """
     with CaseStore.open(resolve_case(settings, case), read_only=True) as store:
-        behind = [_evidence_status(store, ALL_USERS, None)]
+        behind = [_evidence_status(store, kind, None) for kind in (ALL_USERS, PASSWORD_CHANGES)]
         behind.extend(
-            _evidence_status(store, TARGET_USER, target)
+            _evidence_status(store, kind, target)
             for target in store.targets()
-            if target.type == TARGET_USER.target_type
+            for kind in (TARGET_USER, TARGET_PASSWORD_CHANGE)
+            if target.type == kind.target_type
         )
-        return _listing(store, ALL_USERS, behind, [], "lower(username), record_id")
+        listing = _listing(store, ALL_USERS, behind, [], "lower(username), record_id")
+        changes = dict(
+            store.connection.execute(
+                "SELECT record_id, last_password_change FROM password_changes"
+            ).fetchall()
+        )
+        for record in listing.records:
+            record["last_password_change"] = changes.get(record["id"])
+        return listing
 
 
 def show_sign_ins(

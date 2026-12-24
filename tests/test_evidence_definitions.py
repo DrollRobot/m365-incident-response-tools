@@ -12,7 +12,12 @@ import pytest
 from m365_incident_response_tools.case.store import Target
 from m365_incident_response_tools.evidence.registry import EVIDENCE, for_target
 from m365_incident_response_tools.evidence.sign_ins import INTERACTIVE_SIGN_INS
-from m365_incident_response_tools.evidence.users import ALL_USERS, TARGET_USER
+from m365_incident_response_tools.evidence.users import (
+    ALL_USERS,
+    PASSWORD_CHANGES,
+    TARGET_PASSWORD_CHANGE,
+    TARGET_USER,
+)
 from tests.case_support import OBJECT_ID, make_case
 
 pytestmark = pytest.mark.unit
@@ -55,6 +60,12 @@ def test_sign_in_request_names_user_period_and_type() -> None:
 def test_user_requests() -> None:
     assert ALL_USERS.first_url(None, None) == "/users?$top=999"
     assert TARGET_USER.first_url(TARGET, None) == f"/users/{OBJECT_ID}"
+
+
+def test_password_changes_are_asked_for_by_name() -> None:
+    select = "$select=id,userPrincipalName,lastPasswordChangeDateTime"
+    assert PASSWORD_CHANGES.first_url(None, None) == f"/users?$top=999&{select}"
+    assert TARGET_PASSWORD_CHANGE.first_url(TARGET, None) == f"/users/{OBJECT_ID}?{select}"
 
 
 def test_columns_of_a_full_sign_in() -> None:
@@ -104,7 +115,6 @@ def test_columns_of_a_user() -> None:
         "userType": "Member",
         "createdDateTime": "2020-01-01T00:00:00Z",
         "onPremisesSyncEnabled": None,
-        "lastPasswordChangeDateTime": "2026-12-01T00:00:00Z",
     }
     assert {column.name: column.value(record) for column in TARGET_USER.columns} == {
         "username": "a@contoso.com",
@@ -114,6 +124,17 @@ def test_columns_of_a_user() -> None:
         "user_type": "Member",
         "created": "2020-01-01T00:00:00Z",
         "on_premises_sync": None,
+    }
+
+
+def test_columns_of_a_password_change() -> None:
+    record = {
+        "id": OBJECT_ID,
+        "userPrincipalName": "a@contoso.com",
+        "lastPasswordChangeDateTime": "2026-12-01T00:00:00Z",
+    }
+    assert {column.name: column.value(record) for column in PASSWORD_CHANGES.columns} == {
+        "username": "a@contoso.com",
         "last_password_change": "2026-12-01T00:00:00Z",
     }
 
@@ -122,12 +143,15 @@ def test_how_each_kind_is_kept_and_repeated() -> None:
     kept = {e.key: (e.target_type, e.table, e.keep_versions, e.repeats) for e in EVIDENCE}
     assert kept == {
         "users": (None, "users", False, False),
+        "password_changes": (None, "password_changes", False, False),
         "user": ("user", "users", False, True),
+        "password_change": ("user", "password_changes", False, True),
         "interactive_sign_ins": ("user", "sign_ins", True, True),
     }
     assert INTERACTIVE_SIGN_INS.lookback == timedelta(days=30)
     assert INTERACTIVE_SIGN_INS.limited is True
     assert TARGET_USER.single_object is True
+    assert TARGET_PASSWORD_CHANGE.single_object is True
 
 
 def test_kinds_that_share_a_table_have_the_same_columns() -> None:
@@ -137,7 +161,7 @@ def test_kinds_that_share_a_table_have_the_same_columns() -> None:
 
 
 def test_evidence_of_a_target_type() -> None:
-    assert for_target("user") == (TARGET_USER, INTERACTIVE_SIGN_INS)
+    assert for_target("user") == (TARGET_USER, TARGET_PASSWORD_CHANGE, INTERACTIVE_SIGN_INS)
     assert for_target("group") == ()
 
 

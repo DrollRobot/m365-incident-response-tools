@@ -16,6 +16,7 @@ from azure_auth import Tenant
 from m365_incident_response_tools.case.evidence_store import RawResponse
 from m365_incident_response_tools.case.store import SignInOptions
 from m365_incident_response_tools.collector.session import GraphSession
+from m365_incident_response_tools.evidence.users import PASSWORD_CHANGES
 
 USERNAME = os.environ.get("M365IRT_TEST_USERNAME", "")
 PARTNER_USERNAME = os.environ.get("M365IRT_TEST_PARTNER_USERNAME", "")
@@ -48,8 +49,20 @@ def test_user_list_has_the_searchable_properties() -> None:
         "accountEnabled",
         "userType",
         "createdDateTime",
-        "lastPasswordChangeDateTime",
     } <= user.keys()
+
+
+@pytest.mark.skipif(not USERNAME, reason="M365IRT_TEST_USERNAME is not set")
+def test_password_change_dates_are_returned() -> None:
+    options = SignInOptions(username=USERNAME, partner=None, cache="disk")
+    url = PASSWORD_CHANGES.first_url(None, None)
+    users = json.loads(get(Tenant.lookup_user(USERNAME), options, url).body)["value"]
+    (changed,) = [
+        user["lastPasswordChangeDateTime"]
+        for user in users
+        if user["userPrincipalName"].lower() == USERNAME.lower()
+    ]
+    assert changed is not None
 
 
 @pytest.mark.skipif(

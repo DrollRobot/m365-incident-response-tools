@@ -18,7 +18,12 @@ from m365_incident_response_tools.config import Settings
 from m365_incident_response_tools.errors import CaseError
 from m365_incident_response_tools.evidence.definitions import EvidenceType
 from m365_incident_response_tools.evidence.sign_ins import INTERACTIVE_SIGN_INS
-from m365_incident_response_tools.evidence.users import ALL_USERS, TARGET_USER
+from m365_incident_response_tools.evidence.users import (
+    ALL_USERS,
+    PASSWORD_CHANGES,
+    TARGET_PASSWORD_CHANGE,
+    TARGET_USER,
+)
 from m365_incident_response_tools.times import to_text
 from tests.case_support import OBJECT_ID, OTHER_OBJECT_ID, make_case
 from tests.fake_graph import sign_in, user
@@ -91,7 +96,10 @@ def test_status_of_a_new_case(prepared: Prepared) -> None:
         False,
     )
     assert status.evidence == [
-        views.EvidenceStatus("users", "users", None, "queued", 0, None, None)
+        views.EvidenceStatus("users", "users", None, "queued", 0, None, None),
+        views.EvidenceStatus(
+            "password_changes", "password change dates", None, "queued", 0, None, None
+        ),
     ]
 
 
@@ -206,12 +214,39 @@ def test_cases_are_listed_with_damaged_ones(prepared: Prepared, tmp_path: Path) 
 
 def test_users_are_listed_by_username(prepared: Prepared) -> None:
     prepared.fetch(ALL_USERS, None, "succeeded", user("2", "b@x"), user("1", "A@x", mail="m@x"))
+    prepared.fetch(PASSWORD_CHANGES, None, "succeeded")
     listing = views.show_users(prepared.settings, None)
     assert [record["username"] for record in listing.records] == ["A@x", "b@x"]
     first = listing.records[0]
     assert (first["id"], first["mail"], first["versions"]) == ("1", "m@x", 1)
     assert first["raw"] == user("1", "A@x", mail="m@x")
     assert listing.complete is True
+
+
+def test_users_are_listed_with_their_password_change(prepared: Prepared) -> None:
+    changed = "2026-12-01T00:00:00Z"
+    prepared.fetch(ALL_USERS, None, "succeeded", user("1", "a@x"), user("2", "b@x"))
+    prepared.fetch(
+        PASSWORD_CHANGES, None, "succeeded", user("1", "a@x", lastPasswordChangeDateTime=changed)
+    )
+    listing = views.show_users(prepared.settings, None)
+    assert [record["last_password_change"] for record in listing.records] == [changed, None]
+    assert listing.records[0]["raw"] == user("1", "a@x")
+
+
+@pytest.mark.parametrize("kind", [PASSWORD_CHANGES, TARGET_PASSWORD_CHANGE])
+def test_missing_password_changes_make_the_user_list_incomplete(
+    prepared: Prepared, kind: EvidenceType
+) -> None:
+    target = prepared.target()
+    for wanted in (ALL_USERS, PASSWORD_CHANGES, TARGET_USER, TARGET_PASSWORD_CHANGE):
+        outcome, reason = ("failed", "No network") if wanted is kind else ("succeeded", None)
+        prepared.fetch(wanted, target if wanted.target_type else None, outcome, reason=reason)
+    listing = views.show_users(prepared.settings, None)
+    assert listing.complete is False
+    (missing,) = listing.missing
+    assert missing.startswith(kind.title)
+    assert missing.endswith("No network")
 
 
 def test_newest_version_is_listed_with_the_number_of_versions(prepared: Prepared) -> None:

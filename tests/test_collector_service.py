@@ -171,7 +171,7 @@ def test_users_are_downloaded_once(world: World) -> None:
             await world.quiet()
 
     play(world, scene)
-    assert world.requested("/users?") == 1
+    assert world.requested("/users?") == 2  # the user objects, and the password change dates
 
 
 def test_target_is_fetched_every_five_minutes(world: World) -> None:
@@ -183,7 +183,8 @@ def test_target_is_fetched_every_five_minutes(world: World) -> None:
         assert world.requested("signIns") == 1
         world.now += timedelta(seconds=1)
         await world.until(lambda: world.requested("signIns") == 2)
-        await world.until(lambda: world.requested(f"/users/{OBJECT_ID}") == 1)
+        await world.until(lambda: world.session.urls.count(f"/users/{OBJECT_ID}") == 1)
+        await world.until(lambda: world.requested(f"/users/{OBJECT_ID}?$select=") == 2)
 
     play(world, scene)
 

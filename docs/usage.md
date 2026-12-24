@@ -103,6 +103,10 @@ fetch.
 m365irt show users
 ```
 
+`--json` shows more properties, and the complete object from Microsoft under `raw`. The date of the
+last password change is not in `raw`: Microsoft sends it only when it is asked for by name, so it is
+collected separately and has its own line in `status`.
+
 ## List sign-ins
 
 ```bash

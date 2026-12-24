@@ -56,6 +56,14 @@ def test_whole_case(cases: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert opened["account"].lower() == USERNAME.lower()
     assert command.wait_for("users", 300)["records"] > 0
     assert command.run("add", "user", USERNAME)["state"] == "added"
+    command.wait_for("password_changes", 300)
+    command.wait_for("password_change", 300)
+    users = command.run("show", "users")
+    assert users["complete"] is True
+    (account,) = [
+        record for record in users["records"] if record["username"].lower() == USERNAME.lower()
+    ]
+    assert account["last_password_change"] is not None
     command.wait_for("interactive_sign_ins", 300)
     listing = command.run("show", "sign-ins", "--user", USERNAME)
     assert listing["complete"] is True

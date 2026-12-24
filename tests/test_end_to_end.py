@@ -71,7 +71,10 @@ def test_whole_case(launcher: Launcher, capsys: pytest.CaptureFixture[str], tmp_
     command = CommandLine(capsys)
     now = utc_now()
     tenant: dict[str, Any] = {
-        "users": [user(OBJECT_ID, "a@contoso.com"), user(OTHER_OBJECT_ID, "b@contoso.com")],
+        "users": [
+            user(OBJECT_ID, "a@contoso.com", lastPasswordChangeDateTime="2026-12-01T00:00:00Z"),
+            user(OTHER_OBJECT_ID, "b@contoso.com", lastPasswordChangeDateTime=None),
+        ],
         "sign_ins": [*many_sign_ins(25, OBJECT_ID, now), sign_in("other", OTHER_OBJECT_ID, now)],
         "page_size": 10,
     }
@@ -81,8 +84,15 @@ def test_whole_case(launcher: Launcher, capsys: pytest.CaptureFixture[str], tmp_
     assert opened["account"] == ACCOUNT
     folder = Path(opened["folder"])
     assert command.wait_for("users")["records"] == 2
+    assert command.wait_for("password_changes")["records"] == 2
     users = command.run("show", "users")
-    assert [record["raw"] for record in users["records"]] == tenant["users"]
+    assert users["complete"] is True
+    assert [record["raw"] for record in users["records"]] == [
+        user(OBJECT_ID, "a@contoso.com"),
+        user(OTHER_OBJECT_ID, "b@contoso.com"),
+    ]
+    dates = [record["last_password_change"] for record in users["records"]]
+    assert dates == ["2026-12-01T00:00:00Z", None]
 
     assert command.run("add", "user", "A@contoso.com")["state"] == "added"
     assert command.wait_for("interactive_sign_ins")["records"] == 25

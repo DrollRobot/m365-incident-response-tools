@@ -4,9 +4,20 @@ from __future__ import annotations
 
 from m365_incident_response_tools.evidence.definitions import EvidenceType
 from m365_incident_response_tools.evidence.sign_ins import INTERACTIVE_SIGN_INS
-from m365_incident_response_tools.evidence.users import ALL_USERS, TARGET_USER
+from m365_incident_response_tools.evidence.users import (
+    ALL_USERS,
+    PASSWORD_CHANGES,
+    TARGET_PASSWORD_CHANGE,
+    TARGET_USER,
+)
 
-EVIDENCE: tuple[EvidenceType, ...] = (ALL_USERS, TARGET_USER, INTERACTIVE_SIGN_INS)
+EVIDENCE: tuple[EvidenceType, ...] = (
+    ALL_USERS,
+    PASSWORD_CHANGES,
+    TARGET_USER,
+    TARGET_PASSWORD_CHANGE,
+    INTERACTIVE_SIGN_INS,
+)
 """The kinds, in the order they are fetched and listed."""
 
 

@@ -53,6 +53,16 @@ def refused(status: int, code: str, message: str) -> Refused:
     return Refused(status, code, message, response)
 
 
+def _selected(record: dict[str, Any], query: str) -> dict[str, Any]:
+    """Return the properties of a user that Graph sends for a query.
+
+    Without ``$select``, Graph leaves out the time of the last password change.
+    """
+    if match := re.search(r"\$select=([^&]+)", query):
+        return {name: record.get(name) for name in match[1].split(",")}
+    return {name: value for name, value in record.items() if name != "lastPasswordChangeDateTime"}
+
+
 class FakeSession:
     """Answers the requests the collector makes, from lists the test can change."""
 
@@ -117,9 +127,13 @@ class FakeSession:
         """Return the JSON object for a decoded URL."""
         if match := re.search(r"\$skiptoken=(\d+)-(\d+)$", url):
             return self._page(match[1], int(match[2]))
-        if url.startswith("/users/"):
-            return self._user(url.removeprefix("/users/"))
-        found = list(self.users) if url.startswith("/users?") else self._matching_sign_ins(url)
+        path, _, query = url.partition("?")
+        if path.startswith("/users/"):
+            return _selected(self._user(path.removeprefix("/users/")), query)
+        if path == "/users":
+            found = [_selected(record, query) for record in self.users]
+        else:
+            found = self._matching_sign_ins(url)
         name = str(len(self._lists))
         self._lists[name] = found
         return self._page(name, 0)

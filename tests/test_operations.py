@@ -323,7 +323,7 @@ def test_reopened_case_continues(desk: Desk) -> None:
         assert desk.reopen(name).account == ADMIN
         assert case.info().closed_at is None
     operations.add_user(desk.settings, None, "a@contoso.com")
-    assert sum("/users?" in url for url in desk.session.urls) == 1
+    assert desk.session.urls.count("/users?$top=999") == 1
 
 
 def test_reopening_forgets_old_requests_but_not_added_users(desk: Desk) -> None:

@@ -245,6 +245,10 @@ Global Reader.
 - All user objects, guests included, with every property that Graph returns in a list with
   `User.Read.All`. `signInActivity` is left out **(designer)**: it needs a license and has a much
   lower request limit.
+- The date of the last password change is collected as a separate kind of evidence, at the same
+  times as the user objects **(designer)**. Graph sends it only when `$select` names it, and then
+  sends no property that is not named. A list of names would leave out properties that Microsoft or
+  the tenant adds, so the user objects are still requested without `$select`.
 - All users are downloaded once, when the case is created. If that download is interrupted, it
   runs again when the collector is back. Otherwise the list is not downloaded again.
 - After that, only the user objects of targets are fetched: when the target is added, with each
@@ -315,7 +319,9 @@ Access result, authentication requirement, risk level, device ID, operating syst
 session ID.
 
 Search columns for users **(designer)**: ID, username, display name, mail, account enabled, user
-type, created time, on-premises sync, last password change.
+type, created time, on-premises sync.
+
+Search columns for password change dates **(designer)**: ID, username, last password change.
 
 ### Where cases are kept
 
