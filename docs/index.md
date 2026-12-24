@@ -1,26 +1,12 @@
-# m365-incident-response-tools
+# m365irt
 
-<!-- FIXME: write an overview of what this package does and who should use it -->
+`m365irt` collects evidence from a Microsoft 365 tenant during a security incident. It downloads
+the tenant's users and the interactive Entra sign-ins of the users you choose, and saves every
+object exactly as Microsoft delivered it, in a case on your computer. It only reads from the
+tenant. It is for incident responders and administrators who investigate compromised accounts.
 
-## Installation
-
-```
-# FIXME: add installation instructions here
-
-# pip install from repo
-git clone https://github.com/DrollRobot/m365-incident-response-tools.git
-cd m365-incident-response-tools
-pip install .
-
-# uv tool install from repo
-uv tool install git+https://github.com/DrollRobot/m365-incident-response-tools.git
-```
-
-## Quick start
-
-```python
-# FIXME: add a short usage example here
-from m365_incident_response_tools import greet
-
-print(greet("world"))  # Hello, world!
-```
+- [Getting started](getting-started.md): install the command and open the first case
+- [Configuration](configuration.md): the settings, their defaults, and how to change them
+- [Usage](usage.md): every command, and what is saved in a case
+- [Development](development.md): work on the package itself
+- [Reference](reference/m365_incident_response_tools.md): the Python API

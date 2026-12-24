@@ -21,14 +21,27 @@ possible secret in the commits being pushed:
 `uv run detect-secrets audit .secrets.baseline`.
 
 ### Code structure
-<!-- FIXME: update paths and descriptions to match your project layout -->
 - `src/m365_incident_response_tools/` -- library source (src layout)
+  - `cli.py` -- the `m365irt` command: parses arguments and prints results
+  - `operations.py` -- the functions behind the commands that change a case
+  - `views.py` -- the functions behind the commands that read a case
+  - `case/` -- the case folder and its database
+  - `evidence/` -- what is collected: one definition for each kind of evidence
+  - `collector/` -- the background process that signs in and downloads
+  - `config/` -- the settings
+- `design/` -- design documents: what the package does, and why
 - `tests/` -- pytest test suite
 - `docs/` -- documentation source, built with Zensical
 
 ### Naming and module conventions
-<!-- FIXME: describe the key architectural patterns your project uses.
-     Example patterns: command/handler, service/repository, client/parser, etc. -->
+- `operations.py` and `views.py` return dataclasses and raise `CaseError` with a message for the
+  user. They never print, ask or exit. Only `cli.py` does.
+- Commands and the collector communicate only through the case database: a command adds a request,
+  and the collector answers it. Only the collector talks to Microsoft Graph.
+- Only `collector/session.py` uses azure-auth's sign-in and Graph client.
+- To add a kind of evidence, define an `EvidenceType` in `evidence/` and add it to
+  `evidence/registry.py`. Its table, its fetches and its line in `status` follow from that.
+- The package only reads from a tenant: HTTP GET, and never `grant_when_possible`.
 
 ### Public API
 Export new public symbols from `src/m365_incident_response_tools/__init__.py`.

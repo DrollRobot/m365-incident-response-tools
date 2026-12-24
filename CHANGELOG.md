@@ -7,4 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `m365irt` collects a tenant's users and chosen users' interactive sign-ins into a case, and lists them.
+
 [Unreleased]: https://github.com/DrollRobot/m365-incident-response-tools/commits/HEAD
