@@ -384,7 +384,7 @@ class Collector:
         evidence, target = pair.evidence, pair.target
         name = "the tenant" if target is None else target.username or target.object_id
         try:
-            fetch = await run_fetch(
+            fetch, retry_after = await run_fetch(
                 self._evidence,
                 _StoppableSession(session, self._stopping),
                 evidence,
@@ -413,6 +413,15 @@ class Collector:
         )
         if fetch.outcome == "unavailable" or not self._is_kept_current(pair):
             self._due_at.pop(pair, None)
+        elif retry_after is not None:
+            # azure-auth has given up by now. Its retries waited as long as Microsoft asked, too.
+            self._due_at[pair] = self._now() + retry_after
+            _LOGGER.info(
+                "Trying %s of %s again in %d seconds, as Microsoft asks",
+                evidence.title,
+                name,
+                retry_after.total_seconds(),
+            )
         await session.flush()
 
     def _pause(self, session: CollectorSession, reason: str) -> None:

@@ -225,6 +225,9 @@ Global Reader.
   that azure-auth retries, so that the log shows whether Microsoft sent `Retry-After`.
 - A failed fetch stays visible in `status` with its reason, and is tried again at the next
   5-minute fetch. One failed fetch does not stop the others.
+- When Microsoft still refuses a request after azure-auth's retries, and its last answer has
+  `Retry-After` in seconds, the fetch is tried again after that time instead, also when that is
+  longer than 5 minutes. `fetch` does not wait for it.
 - It writes a log file in the case folder.
 - `close` lets the current request finish, saves it, and then stops the collector.
 

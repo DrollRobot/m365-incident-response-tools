@@ -69,7 +69,8 @@ def fetch(
     target: Target | None,
     clock: Clock,
 ) -> Fetch:
-    return asyncio.run(run_fetch(store, session, kind, target, limiter=RateLimiter(), now=clock))
+    done, _ = asyncio.run(run_fetch(store, session, kind, target, limiter=RateLimiter(), now=clock))
+    return done
 
 
 def count(store: EvidenceStore, table: str) -> int:

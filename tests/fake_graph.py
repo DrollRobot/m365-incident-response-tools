@@ -46,10 +46,12 @@ def many_sign_ins(count: int, user_id: str, newest: datetime) -> list[dict[str, 
     ]
 
 
-def refused(status: int, code: str, message: str) -> Refused:
+def refused(status: int, code: str, message: str, headers: dict[str, str] | None = None) -> Refused:
     """Return the error for a response with an error status."""
     body = json.dumps({"error": {"code": code, "message": message}}).encode()
-    response = RawResponse(BASE, to_text(utc_now()), status, {}, body, ACCOUNT, exact=False)
+    response = RawResponse(
+        BASE, to_text(utc_now()), status, headers or {}, body, ACCOUNT, exact=False
+    )
     return Refused(status, code, message, response)
 
 

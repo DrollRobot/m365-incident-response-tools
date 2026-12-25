@@ -307,6 +307,67 @@ def test_network_loss_recovers_by_itself(world: World) -> None:
     play(world, scene)
 
 
+def throttle_first_sign_ins(world: World, headers: dict[str, str]) -> None:
+    """Refuse the next request for sign-ins the way Microsoft does when there are too many."""
+    error = refused(429, "TooManyRequests", "Too many requests", headers)
+    world.session.fail_once("signIns", error)
+
+
+@pytest.mark.parametrize("seconds", [22, 400])
+def test_throttled_fetch_is_retried_when_microsoft_says(world: World, seconds: int) -> None:
+    async def scene() -> None:
+        await world.start()
+        throttle_first_sign_ins(world, {"retry-after": str(seconds)})
+        await world.ask("add_user", user="a@contoso.com")
+        await world.until(lambda: world.count("outcome = 'failed'"))
+        await world.quiet()
+        world.now += timedelta(seconds=seconds - 1)
+        await world.quiet()
+        assert world.requested("signIns") == 1
+        world.now += timedelta(seconds=1)
+        await world.until(lambda: world.requested("signIns") == 2)
+        await world.until(lambda: world.evidence.last_success(INTERACTIVE_SIGN_INS, 1))
+        # From then on, the interval counts again.
+        world.now += timedelta(seconds=299)
+        await world.quiet()
+        assert world.requested("signIns") == 2
+        world.now += timedelta(seconds=1)
+        await world.until(lambda: world.requested("signIns") == 3)
+
+    play(world, scene)
+
+
+@pytest.mark.parametrize("headers", [{}, {"retry-after": "0"}, {"retry-after": "soon"}])
+def test_throttled_fetch_without_a_usable_wait_is_retried_by_the_clock(
+    world: World, headers: dict[str, str]
+) -> None:
+    async def scene() -> None:
+        await world.start()
+        throttle_first_sign_ins(world, headers)
+        await world.ask("add_user", user="a@contoso.com")
+        await world.until(lambda: world.count("outcome = 'failed'"))
+        world.now += timedelta(seconds=299)
+        await world.quiet()
+        assert world.requested("signIns") == 1
+        world.now += timedelta(seconds=1)
+        await world.until(lambda: world.requested("signIns") == 2)
+
+    play(world, scene)
+
+
+def test_fetch_request_does_not_wait_for_a_throttled_fetch(world: World) -> None:
+    async def scene() -> None:
+        await world.start()
+        throttle_first_sign_ins(world, {"retry-after": "400"})
+        await world.ask("add_user", user="a@contoso.com")
+        await world.until(lambda: world.count("outcome = 'failed'"))
+        await world.quiet()
+        assert (await world.ask("fetch", target_id=1)).error is None
+        await world.until(lambda: world.requested("signIns") == 2)
+
+    play(world, scene)
+
+
 def test_unavailable_is_not_retried_by_the_clock(world: World) -> None:
     async def scene() -> None:
         await world.start()

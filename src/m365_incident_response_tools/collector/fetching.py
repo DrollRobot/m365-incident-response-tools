@@ -54,6 +54,13 @@ class Refused(Exception):
         self.message = message
         self.response = response
 
+    @property
+    def retry_after(self) -> timedelta | None:
+        """How long Microsoft asks to wait, or None when it gives no number of seconds above 0."""
+        value = "" if self.response is None else self.response.headers.get("retry-after", "")
+        seconds = int(value) if value.isdecimal() else 0
+        return timedelta(seconds=seconds) if seconds else None
+
 
 class Session(Protocol):
     """A signed-in connection to one tenant."""
@@ -131,7 +138,7 @@ async def run_fetch(
     *,
     limiter: RateLimiter,
     now: Callable[[], datetime] = utc_now,
-) -> Fetch:
+) -> tuple[Fetch, timedelta | None]:
     """Bring one kind of evidence up to date.
 
     Every page is saved as it arrives. A fetch that fails keeps its pages, and the next one
@@ -146,7 +153,8 @@ async def run_fetch(
         now: Returns the current time.
 
     Returns:
-        The finished fetch, whether it succeeded or not.
+        The finished fetch, whether it succeeded or not, and how long Microsoft asks to wait
+        before the next try, if it does.
 
     Raises:
         SignInNeeded: If somebody must sign in. The fetch is recorded as paused.
@@ -155,6 +163,7 @@ async def run_fetch(
     time_now = now()
     start = fetch_period(evidence, store.last_success(evidence, target_id), time_now)
     fetch_id = store.start_fetch(evidence, target_id, start, None if start is None else time_now)
+    retry_after = None
     try:
         await _save_pages(
             store, session, evidence, evidence.first_url(target, start), fetch_id, limiter
@@ -166,13 +175,14 @@ async def run_fetch(
         if error.response is not None:
             store.save_error_response(fetch_id, error.response)
         store.finish_fetch(fetch_id, *_refusal(evidence, error))
+        retry_after = error.retry_after
     except FetchStopped as error:
         store.finish_fetch(fetch_id, "interrupted", str(error))
     except (Unreachable, _UnreadableAnswer) as error:
         store.finish_fetch(fetch_id, "failed", str(error))
     else:
         store.finish_fetch(fetch_id, "succeeded")
-    return store.fetch(fetch_id)
+    return store.fetch(fetch_id), retry_after
 
 
 class _UnreadableAnswer(Exception):
