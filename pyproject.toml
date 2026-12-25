@@ -58,7 +58,8 @@ python-preference = "only-managed"
 azure-auth = { git = "https://github.com/DrollRobot/azure-auth.git", tag = "v0.15.0" }
 
 [project.scripts]
-m365irt = "m365_incident_response_tools.main:main"
+m365-incident-response-tools = "m365_incident_response_tools.main:main"
+m365irt = "m365_incident_response_tools.main:main"  # a short alias
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

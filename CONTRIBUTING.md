@@ -22,7 +22,7 @@ possible secret in the commits being pushed:
 
 ### Code structure
 - `src/m365_incident_response_tools/` -- library source (src layout)
-  - `cli.py` -- the `m365irt` command: parses arguments and prints results
+  - `cli.py` -- the `m365-incident-response-tools` command: parses arguments and prints results
   - `operations.py` -- the functions behind the commands that change a case
   - `views.py` -- the functions behind the commands that read a case
   - `case/` -- the case folder and its database

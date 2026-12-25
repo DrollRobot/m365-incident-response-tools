@@ -77,26 +77,27 @@ open for writing. DuckDB can query a SQLite file directly, so it can be added fo
 
 ## The command line
 
-The command is `m365irt`. It replaces the template's
-`m365-incident-response-tools` script. The config command becomes `m365irt config`.
+The command is `m365-incident-response-tools`, the package's own name. `m365irt` is installed as an
+alias for it. Documents, messages and commits use the full name. The config command is
+`m365-incident-response-tools config`.
 
 ```
-$ m365irt open contoso.com --username admin@contoso.com
+$ m365-incident-response-tools open contoso.com --username admin@contoso.com
 Sign-in complete: admin@contoso.com
 Case 2026-12-24-contoso.com opened. Collecting: users
 
-$ m365irt add user jsmith@contoso.com
+$ m365-incident-response-tools add user jsmith@contoso.com
 Added user jsmith@contoso.com (John Smith). Collecting: interactive sign-ins, 30 days
 
-$ m365irt status
+$ m365-incident-response-tools status
 Case 2026-12-24-contoso.com    collector running    signed in as admin@contoso.com
 EVIDENCE              TARGET              STATE        RECORDS  CURRENT AS OF (UTC)
 users                 whole tenant        up to date     1,204  2026-12-24 15:02
 interactive sign-ins  jsmith@contoso.com  downloading    3,000  -
 
-$ m365irt show sign-ins --user jsmith@contoso.com --failed
-$ m365irt fetch
-$ m365irt close
+$ m365-incident-response-tools show sign-ins --user jsmith@contoso.com --failed
+$ m365-incident-response-tools fetch
+$ m365-incident-response-tools close
 ```
 
 | Command | What it does |

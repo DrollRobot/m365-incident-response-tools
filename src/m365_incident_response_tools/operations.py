@@ -144,7 +144,9 @@ def resolve_case(settings: Settings, case: str | None) -> Path:
         raise CaseError(f"There is no case {case} in {root}.")
     folders = [folder for folder, _ in open_cases(settings)]
     if not folders:
-        raise CaseError("No case is open. Open one with 'm365irt open TENANT'.")
+        raise CaseError(
+            "No case is open. Open one with 'm365-incident-response-tools open TENANT'."
+        )
     if len(folders) > 1:
         names = "\n".join(f"  {folder.name}" for folder in folders)
         raise CaseError(f"Several cases are open. Choose one with --case:\n{names}")
@@ -231,7 +233,7 @@ def _running_case(settings: Settings, name: str | None) -> Iterator[CaseStore]:
     if not is_running(folder):
         raise CaseError(
             f"The collector of {folder.name} is not running. Start it with "
-            f"'m365irt open --case {folder.name}'."
+            f"'m365-incident-response-tools open --case {folder.name}'."
         )
     with CaseStore.open(folder) as case:
         yield case
@@ -308,7 +310,10 @@ def open_case(
     if options.username is None and options.partner is None:
         raise CaseError("Give the account to sign in with: --username or --partner.")
     if options.partner is not None and tenant is None:
-        raise CaseError("A partner account needs the tenant to open: m365irt open TENANT --partner")
+        raise CaseError(
+            "A partner account needs the tenant to open: "
+            "m365-incident-response-tools open TENANT --partner"
+        )
     if options.cache not in ("memory", "disk"):
         raise CaseError(f"The cache must be memory or disk, not {options.cache!r}.")
     if settings.fetch_minutes < 1:
@@ -392,7 +397,10 @@ def reopen_case(
     """
     folder = resolve_case(settings, case)
     if is_running(folder):
-        raise CaseError(f"The case {case} is already open. To sign in again: m365irt sign-in")
+        raise CaseError(
+            f"The case {case} is already open. To sign in again: "
+            "m365-incident-response-tools sign-in"
+        )
     with CaseStore.open(folder) as store:
         options = _new_options(settings, store.info().options, username, partner)
         try:
@@ -515,7 +523,7 @@ def fetch_now(settings: Settings, case: str | None, user: str | None) -> FetchQu
             if not targets:
                 raise CaseError(
                     f"{user.strip()} is not a target of this case. To add it: "
-                    f"m365irt add user {user.strip()}"
+                    f"m365-incident-response-tools add user {user.strip()}"
                 )
             target_id = targets[0].id
         number = store.add_request("fetch", {"target_id": target_id})

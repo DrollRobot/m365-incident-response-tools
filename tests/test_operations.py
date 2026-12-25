@@ -277,7 +277,7 @@ def test_fetch_one_or_every_target(desk: Desk) -> None:
     assert operations.fetch_now(desk.settings, None, None) == operations.FetchQueued(name, 2)
     assert operations.fetch_now(desk.settings, None, "A@contoso.com").targets == 1
     assert operations.fetch_now(desk.settings, None, OTHER_OBJECT_ID.upper()).targets == 1
-    with pytest.raises(CaseError, match=r"m365irt add user c@contoso\.com"):
+    with pytest.raises(CaseError, match=r"m365-incident-response-tools add user c@contoso\.com"):
         operations.fetch_now(desk.settings, None, "c@contoso.com")
 
 
@@ -310,7 +310,7 @@ def test_commands_need_a_running_collector(desk: Desk) -> None:
         lambda: operations.fetch_now(desk.settings, None, None),
         lambda: operations.sign_in(desk.settings, None),
     ):
-        with pytest.raises(CaseError, match=f"m365irt open --case {name}"):
+        with pytest.raises(CaseError, match=f"m365-incident-response-tools open --case {name}"):
             command()
 
 
@@ -352,7 +352,7 @@ def test_failed_reopen_leaves_the_case_as_it_was(desk: Desk) -> None:
 
 def test_running_case_is_not_reopened(desk: Desk) -> None:
     name = desk.open().case
-    with pytest.raises(CaseError, match="m365irt sign-in"):
+    with pytest.raises(CaseError, match="m365-incident-response-tools sign-in"):
         desk.reopen(name)
 
 

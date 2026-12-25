@@ -160,7 +160,7 @@ def test_missing_permission_is_reported(world: World) -> None:
     details = world.case.collector_state().missing_details
     assert details is not None
     assert "Conditional Access" in details
-    assert "m365irt sign-in --consent" in details
+    assert "m365-incident-response-tools sign-in --consent" in details
 
 
 def test_users_are_downloaded_once(world: World) -> None:

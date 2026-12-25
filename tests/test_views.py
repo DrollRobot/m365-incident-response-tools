@@ -315,7 +315,7 @@ def test_stopped_collector_makes_the_list_incomplete(filled: Prepared) -> None:
     (text,) = listing.missing
     assert "collector is not running" in text
     assert "2026-12-24 12:00" in text
-    assert "m365irt open --case case" in text
+    assert "m365-incident-response-tools open --case case" in text
 
 
 FIRST = NOW - timedelta(days=30)
@@ -396,7 +396,7 @@ def test_unfinished_or_failed_evidence_is_incomplete(
 
 
 def test_user_that_is_not_a_target_is_an_error(filled: Prepared) -> None:
-    with pytest.raises(CaseError, match=r"m365irt add user c@contoso\.com"):
+    with pytest.raises(CaseError, match=r"m365-incident-response-tools add user c@contoso\.com"):
         filled.sign_ins(user="c@contoso.com")
 
 

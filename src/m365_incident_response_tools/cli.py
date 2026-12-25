@@ -1,4 +1,4 @@
-"""The ``m365irt`` command line: parses arguments, and prints results.
+"""The ``m365-incident-response-tools`` command line: parses arguments, and prints results.
 
 Results go to stdout, as text or with ``--json`` as one JSON document. Messages and warnings go
 to stderr.
@@ -24,13 +24,13 @@ from m365_incident_response_tools.config import ConfigError, load_settings
 from m365_incident_response_tools.config import cli as config_cli
 from m365_incident_response_tools.errors import CaseError
 
-PROG = "m365irt"
+PROG = "m365-incident-response-tools"
 
 _LOGGER = logging.getLogger(__name__)
 
 _CACHE_KEPT = (
     "The sign-in stays saved on this computer after the case is closed. "
-    "To delete it: m365irt delete-cache"
+    "To delete it: m365-incident-response-tools delete-cache"
 )
 _DELETE_CACHE = (
     "Deletes the disk cache: the saved sign-ins of every case, and of any other tool that uses "
@@ -335,7 +335,7 @@ def _add_user(args: argparse.Namespace) -> int:
     elif added.state == "already_added":
         print(f"{name} is already a target.")
     else:
-        print(f"{name} is queued. To see the outcome: m365irt status")
+        print(f"{name} is queued. To see the outcome: m365-incident-response-tools status")
     return 0
 
 
@@ -345,7 +345,7 @@ def _fetch(args: argparse.Namespace) -> int:
     if args.json:
         _print_json(asdict(queued))
     elif queued.targets == 0:
-        print("The case has no target yet. To add one: m365irt add user USER")
+        print("The case has no target yet. To add one: m365-incident-response-tools add user USER")
     else:
         print(f"Fetching {queued.targets} target{'' if queued.targets == 1 else 's'} now.")
     return 0
@@ -388,10 +388,13 @@ def _status(args: argparse.Namespace) -> int:
         parts.append(f"signed in as {_clean(status.account)}")
     print("    ".join(parts))
     if status.open and not status.collector_running:
-        print(f"Nothing is being collected. To go on: m365irt open --case {_clean(status.case)}")
+        print(
+            "Nothing is being collected. To go on: "
+            f"m365-incident-response-tools open --case {_clean(status.case)}"
+        )
     elif status.paused_reason is not None:
         print(f"Collection is paused. {_clean(status.paused_reason)}")
-        print("To sign in: m365irt sign-in")
+        print("To sign in: m365-incident-response-tools sign-in")
     _print_account_notes(status.partner_error, status.missing_details)
     _print_table(
         ("EVIDENCE", "TARGET", "STATE", "RECORDS", "CURRENT AS OF (UTC)"),
@@ -416,7 +419,7 @@ def _status(args: argparse.Namespace) -> int:
         if user.state == "queued":
             print(_clean(f"{user.user} is queued: the user has not been looked up yet."))
         else:
-            again = f"To try again: m365irt add user {user.user}"
+            again = f"To try again: m365-incident-response-tools add user {user.user}"
             reason = (user.reason or "").rstrip(".")
             print(_clean(f"{user.user} was not added. {reason}. {again}"))
     return 0

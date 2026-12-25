@@ -1,4 +1,4 @@
-"""Runs m365irt commands as a user would, for the tests of whole cases."""
+"""Runs m365-incident-response-tools commands as a user would, for the tests of whole cases."""
 
 from __future__ import annotations
 

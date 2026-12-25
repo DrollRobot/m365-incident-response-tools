@@ -173,7 +173,7 @@ def test_missing_role_names_the_command_to_run(
     done = fetch(evidence, session, INTERACTIVE_SIGN_INS, target, clock)
     assert done.outcome == "unavailable"
     assert done.reason is not None
-    assert "m365irt sign-in" in done.reason
+    assert "m365-incident-response-tools sign-in" in done.reason
     assert done.reason.endswith("Not in a role")
 
 

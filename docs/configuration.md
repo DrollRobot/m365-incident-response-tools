@@ -15,13 +15,16 @@ that you create after it.
 ## Change a setting
 
 ```bash
-m365irt config show               # every setting, its value, and where the value comes from
-m365irt config set cache disk     # change a setting
-m365irt config unset cache        # go back to the default
+# every setting, its value, and where the value comes from
+m365-incident-response-tools config show
+# change a setting
+m365-incident-response-tools config set cache disk
+# go back to the default
+m365-incident-response-tools config unset cache
 ```
 
-The settings are in a file named `config.toml`. `m365irt config path` prints where it is, and
-`m365irt config open` opens it.
+The settings are in a file named `config.toml`. `m365-incident-response-tools config path` prints
+where it is, and `m365-incident-response-tools config open` opens it.
 
 ## Environment variables
 

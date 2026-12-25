@@ -11,6 +11,10 @@ A **target** is a user you investigate. All users of the tenant are downloaded o
 is created. For each target, the collector downloads the interactive sign-ins of the last 30 days,
 and then looks for new sign-ins every 5 minutes. It also keeps the target's user object current.
 
+## The command's name
+
+The command is `m365-incident-response-tools`. You can also type `m365irt`, which does the same.
+
 ## Options of every command
 
 | Option | What it does |
@@ -26,7 +30,7 @@ All times are in UTC.
 ## Open a case
 
 ```bash
-m365irt open contoso.com --username admin@contoso.com
+m365-incident-response-tools open contoso.com --username admin@contoso.com
 ```
 
 This creates a case, opens a browser window for the sign-in, and starts the collector. The tenant
@@ -47,7 +51,7 @@ used when Entra refuses it.
 ### Open a case again
 
 ```bash
-m365irt open --case 2026-12-24-contoso.com
+m365-incident-response-tools open --case 2026-12-24-contoso.com
 ```
 
 Use this for a closed case, and when the collector has stopped, for example after a restart of the
@@ -57,7 +61,7 @@ ones, add `--username` or `--partner`.
 ## Add a user
 
 ```bash
-m365irt add user jsmith@contoso.com
+m365-incident-response-tools add user jsmith@contoso.com
 ```
 
 This makes a user a target. You can give the username or the object ID. For a deleted user, give
@@ -69,7 +73,7 @@ If the user cannot be looked up within 15 seconds, the command says that the use
 ## See how far the collection is
 
 ```bash
-m365irt status
+m365-incident-response-tools status
 ```
 
 | State | Meaning |
@@ -77,7 +81,7 @@ m365irt status
 | queued | The download has not started. |
 | downloading | The first download is running. You can already list what has arrived. |
 | up to date | The last fetch succeeded. The table shows when it started. |
-| paused | Somebody has to sign in, with `m365irt sign-in`. |
+| paused | Somebody has to sign in, with `m365-incident-response-tools sign-in`. |
 | failed | The last fetch failed. The reason is shown. It is tried again automatically. |
 | unavailable | Microsoft does not provide this evidence, for example because the tenant has no license for it or your account lacks a role. The reason is shown. It is tried again when you run `fetch` or open the case again. |
 
@@ -90,8 +94,8 @@ the time in between. `status` names the period that is missing.
 ## Fetch now
 
 ```bash
-m365irt fetch
-m365irt fetch jsmith@contoso.com
+m365-incident-response-tools fetch
+m365-incident-response-tools fetch jsmith@contoso.com
 ```
 
 This fetches new evidence for every target, or for one, without waiting for the next regular
@@ -100,7 +104,7 @@ fetch.
 ## List users
 
 ```bash
-m365irt show users
+m365-incident-response-tools show users
 ```
 
 `--json` shows more properties, and the complete object from Microsoft under `raw`. The date of the
@@ -110,7 +114,7 @@ collected separately and has its own line in `status`.
 ## List sign-ins
 
 ```bash
-m365irt show sign-ins --user jsmith@contoso.com --failed
+m365-incident-response-tools show sign-ins --user jsmith@contoso.com --failed
 ```
 
 The newest sign-in is listed first.
@@ -143,8 +147,8 @@ keeps both versions. The list shows the newest, and the column `VERSIONS` shows 
 ## Sign in again
 
 ```bash
-m365irt sign-in
-m365irt sign-in --username other-admin@contoso.com
+m365-incident-response-tools sign-in
+m365-incident-response-tools sign-in --username other-admin@contoso.com
 ```
 
 Use this when `status` says that collection is paused, or to go on with another account. A browser
@@ -156,8 +160,8 @@ it, Microsoft leaves the Conditional Access policies out of each sign-in, and `s
 ## List and close cases
 
 ```bash
-m365irt cases
-m365irt close
+m365-incident-response-tools cases
+m365-incident-response-tools close
 ```
 
 `close` stops the collector. The evidence stays, and you can still list it with `--case NAME`. To
@@ -173,7 +177,7 @@ desktop's keyring, such as GNOME Keyring. The keyring must have a password and b
 fails. **The sign-in stays saved after the case is closed**, until you delete it:
 
 ```bash
-m365irt delete-cache
+m365-incident-response-tools delete-cache
 ```
 
 This deletes the saved sign-ins of every case, and of any other tool that uses the same cache. Close
@@ -181,9 +185,9 @@ the cases that use it first.
 
 ## What consent changes in the tenant
 
-`m365irt` never changes anything in the tenant by itself. It signs in as Microsoft's own application
-"Microsoft Graph Command Line Tools", and needs the permissions `User.Read.All` and
-`AuditLog.Read.All` to read users and sign-in logs.
+`m365-incident-response-tools` never changes anything in the tenant by itself. It signs in as
+Microsoft's own application "Microsoft Graph Command Line Tools", and needs the permissions
+`User.Read.All` and `AuditLog.Read.All` to read users and sign-in logs.
 
 If nobody has allowed this application to use them in the tenant, Entra shows a consent screen. An
 administrator who accepts it creates a consent grant in the tenant, and the application is added to
@@ -192,7 +196,7 @@ both appear in the tenant's audit log. Your own sign-ins appear in its sign-in l
 
 ## What is in a case
 
-Each case is a folder. `m365irt open` prints where it is.
+Each case is a folder. `m365-incident-response-tools open` prints where it is.
 
 - `case.db` is a SQLite database with the evidence. It holds each response from Microsoft
   unchanged, with its SHA-256 hash, the time it was received, the address it was requested from, and

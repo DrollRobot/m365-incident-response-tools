@@ -1,4 +1,4 @@
-"""Entry point of the ``m365irt`` command."""
+"""Entry point of the ``m365-incident-response-tools`` command."""
 
 from __future__ import annotations
 

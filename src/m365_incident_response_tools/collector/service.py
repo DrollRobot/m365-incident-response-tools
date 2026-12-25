@@ -343,7 +343,8 @@ class Collector:
         """Return the session, or raise when somebody has to sign in first."""
         if self._session is None or self._paused:
             raise SignInNeeded(
-                "Collection is paused until somebody signs in. Run 'm365irt sign-in'."
+                "Collection is paused until somebody signs in. "
+                "Run 'm365-incident-response-tools sign-in'."
             )
         return self._session
 
@@ -448,7 +449,8 @@ def _missing_details(signed_in: SignedIn) -> str | None:
         return None
     return (
         "Sign-ins do not include their Conditional Access policies: the permission "
-        f"{CONDITIONAL_ACCESS_SCOPE} is not granted. 'm365irt sign-in --consent' asks for it."
+        f"{CONDITIONAL_ACCESS_SCOPE} is not granted. "
+        "'m365-incident-response-tools sign-in --consent' asks for it."
     )
 
 

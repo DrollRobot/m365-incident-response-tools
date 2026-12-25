@@ -356,7 +356,7 @@ def show_sign_ins(
         if not targets:
             raise CaseError(
                 "Sign-ins are collected for chosen users, and this case has no user yet. "
-                "To add one: m365irt add user USER"
+                "To add one: m365-incident-response-tools add user USER"
             )
         conditions: list[tuple[str, str | int]] = []
         if user is not None:
@@ -364,7 +364,7 @@ def show_sign_ins(
             if not targets:
                 raise CaseError(
                     f"Sign-ins of {user.strip()} are not collected in this case. To add the "
-                    f"user: m365irt add user {user.strip()}"
+                    f"user: m365-incident-response-tools add user {user.strip()}"
                 )
             conditions.append((f'lower("{evidence.target_column}") = ?', targets[0].object_id))
         if ip is not None:
@@ -387,7 +387,7 @@ def show_sign_ins(
             missing.append(
                 "The collector is not running"
                 + (f", so nothing was collected after {_minute(newest)}" if newest else "")
-                + f". To go on: m365irt open --case {store.folder.name}"
+                + f". To go on: m365-incident-response-tools open --case {store.folder.name}"
             )
         return _listing(store, evidence, behind, conditions, "time DESC, record_id", missing)
 

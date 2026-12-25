@@ -240,8 +240,8 @@ def _refusal(evidence: EvidenceType, error: Refused) -> tuple[str, str]:
         )
     if error.status == 403:
         return "unavailable", (
-            "The account is not allowed to read this. Run 'm365irt sign-in' with an account "
-            f"that has a role such as Security Reader: {error.message}"
+            "The account is not allowed to read this. Run 'm365-incident-response-tools sign-in' "
+            f"with an account that has a role such as Security Reader: {error.message}"
         )
     if error.status == 404 and evidence.single_object:
         return "failed", f"The {evidence.target_type} was not found in the tenant"

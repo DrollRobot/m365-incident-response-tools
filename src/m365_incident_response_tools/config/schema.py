@@ -48,7 +48,7 @@ APP_NAME = "m365_incident_response_tools"
 ENV_PREFIX = APP_NAME.upper() + "_"
 
 # How the config CLI is run, used in its help and in error messages.
-CLI_NAME = "m365irt config"
+CLI_NAME = "m365-incident-response-tools config"
 
 # Credential-backend policy: "none". This package stores no secrets, so the
 # schema declares no secret fields (a secret field would resolve from

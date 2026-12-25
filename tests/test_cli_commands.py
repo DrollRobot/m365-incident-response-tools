@@ -21,7 +21,7 @@ pytestmark = pytest.mark.integration
 
 KEPT = (
     "The sign-in stays saved on this computer after the case is closed. "
-    "To delete it: m365irt delete-cache"
+    "To delete it: m365-incident-response-tools delete-cache"
 )
 ESCAPES = "curl\x1b[2J\r\nx\u202e"
 OPENED = operations.Opened("case", "/cases/case", "admin@contoso.com", None, None, False)
@@ -184,7 +184,7 @@ def test_kept_sign_in_is_mentioned_on_open_and_close(command: Command, kept: boo
 def test_wrong_usage_exits_2(command: Command, line: str) -> None:
     code, out, err = command.run(line)
     assert (code, out) == (2, "")
-    assert "usage: m365irt" in err
+    assert "usage: m365-incident-response-tools" in err
 
 
 @pytest.mark.parametrize(
@@ -192,7 +192,10 @@ def test_wrong_usage_exits_2(command: Command, line: str) -> None:
     [
         ("added", "Added user a@contoso.com (A). Collecting: interactive sign-ins, 30 days"),
         ("already_added", "a@contoso.com (A) is already a target."),
-        ("queued", "a@contoso.com (A) is queued. To see the outcome: m365irt status"),
+        (
+            "queued",
+            "a@contoso.com (A) is queued. To see the outcome: m365-incident-response-tools status",
+        ),
     ],
 )
 def test_add_user(command: Command, state: Any, expected: str) -> None:
@@ -223,7 +226,7 @@ def test_fetch_without_targets_says_so(command: Command) -> None:
     command.answer(operations, "fetch_now", operations.FetchQueued("case", 0))
     _, out, _ = command.run("fetch")
     assert "no target" in out
-    assert "m365irt add user" in out
+    assert "m365-incident-response-tools add user" in out
 
 
 def test_sign_in(command: Command) -> None:
@@ -276,7 +279,7 @@ def test_status_of_a_stopped_collector_names_the_command(command: Command) -> No
     command.answer(views, "case_status", views.CaseStatus(**values))
     _, out, _ = command.run("status")
     assert "collector stopped" in out
-    assert "m365irt open --case case" in out
+    assert "m365-incident-response-tools open --case case" in out
     command.answer(views, "case_status", views.CaseStatus(**{**values, "open": False}))
     _, out, _ = command.run("status")
     assert out.startswith("Case case    closed")
@@ -303,7 +306,8 @@ def test_status_shows_gaps_and_users_that_were_not_added(command: Command) -> No
     assert lines[-3:] == [
         "interactive sign-ins, a@x: not collected from 2026-12-24 12:00 to 2027-01-23 12:00.",
         "b@contoso.com is queued: the user has not been looked up yet.",
-        "c@contoso.com was not added. No network. To try again: m365irt add user c@contoso.com",
+        "c@contoso.com was not added. No network. To try again: "
+        "m365-incident-response-tools add user c@contoso.com",
     ]
 
 
