@@ -49,6 +49,7 @@ class Graph:
     def __init__(self) -> None:
         self.status = 200
         self.body = b'{"value": []}'
+        self.headers = {"Request-Id": "r1"}
         self.error: Exception | None = None
         self.requests: list[httpx2.Request] = []
 
@@ -56,7 +57,7 @@ class Graph:
         self.requests.append(request)
         if self.error is not None:
             raise self.error
-        return httpx2.Response(self.status, content=self.body, headers={"Request-Id": "r1"})
+        return httpx2.Response(self.status, content=self.body, headers=self.headers)
 
 
 @pytest.fixture
@@ -295,8 +296,41 @@ def test_error_status_becomes_refused(entra: FakeEntra, graph: Graph) -> None:
     assert error.response is not None
     assert (error.response.exact, error.response.account) == (False, ADMIN)
     assert error.response.url == "https://graph.microsoft.com/beta/users"
-    assert error.response.headers == {"request-id": "r1"}
+    assert error.response.headers["request-id"] == "r1"
     assert json.loads(error.response.body) == json.loads(graph.body)
+
+
+@pytest.mark.parametrize("retry_after", ["17", None])
+def test_every_throttled_answer_is_recorded_with_its_headers(
+    entra: FakeEntra,
+    graph: Graph,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    retry_after: str | None,
+) -> None:
+    monkeypatch.setattr("azure_auth.clients.base.retry_delay", lambda *_: 0.0)
+    graph.status = 429
+    graph.headers = {"X-Ms-Throttle-Scope": "Tenant"}
+    if retry_after is not None:
+        graph.headers["Retry-After"] = retry_after
+
+    async def use(session: GraphSession) -> None:
+        await session.sign_in()
+        await session.get("/auditLogs/signIns?$top=1")
+
+    with pytest.raises(Refused) as caught:
+        run(DIRECT, graph, use)
+    response = caught.value.response
+    assert response is not None
+    assert response.headers.get("retry-after") == retry_after
+    assert response.headers["x-ms-throttle-scope"] == "Tenant"
+
+    logged = [message for message in caplog.messages if "answered 429" in message]
+    assert len(logged) == len(graph.requests) == 4
+    expected = "Retry-After: 17" if retry_after else "no Retry-After header"
+    assert all(expected in message for message in logged)
+    assert all("x-ms-throttle-scope" in message for message in logged)
+    assert all("/beta/auditLogs/signIns" in message for message in logged)
 
 
 def test_lost_connection_becomes_unreachable(entra: FakeEntra, graph: Graph) -> None:

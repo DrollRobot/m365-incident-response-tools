@@ -221,7 +221,8 @@ Global Reader.
   a request within about 2 seconds.
 - It runs fetches for different targets at the same time, but stays within Microsoft's limit for
   sign-in logs: 5 requests per 10 seconds for one app in one tenant. azure-auth already retries
-  throttled requests.
+  throttled requests. The collector logs every throttled answer with all its headers, also those
+  that azure-auth retries, so that the log shows whether Microsoft sent `Retry-After`.
 - A failed fetch stays visible in `status` with its reason, and is tried again at the next
   5-minute fetch. One failed fetch does not stop the others.
 - It writes a log file in the case folder.
@@ -292,7 +293,7 @@ What must be stored:
 - **Responses**: for each one the request URL, the time it was received, the HTTP status, the
   response headers, the account it was collected with, the fetch it belongs to, the body and its
   SHA-256 hash. The body is stored byte for byte, after HTTP decompression. Error responses are
-  stored too, as far as azure-auth exposes them.
+  stored too, with all their headers. Their body is stored as far as azure-auth exposes it.
 - **Records**, one table per evidence type: the complete JSON object, a link to the response it
   came from, the time it was first collected, and columns for searching.
 

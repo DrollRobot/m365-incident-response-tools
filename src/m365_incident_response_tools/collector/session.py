@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -44,6 +45,12 @@ CONDITIONAL_ACCESS_SCOPE = "Policy.Read.ConditionalAccess"
 
 _TOO_OLD_CODES = frozenset({50078, 70043})
 """Entra's codes for a customer's policy that finds the partner's sign-in too old."""
+
+_THROTTLED = frozenset({429, 503})
+"""The statuses after which azure-auth waits and sends the request again."""
+
+_last_headers: ContextVar[dict[str, str] | None] = ContextVar("last_headers", default=None)
+"""The headers of the newest answer in this task. azure-auth's errors do not have them."""
 
 
 class WindowNotAllowed(AuthError):
@@ -214,6 +221,8 @@ class GraphSession:
     ) -> GraphClient:
         """Create a client that :meth:`aclose` closes."""
         client = GraphClient(auth, scopes=scopes, api_version="beta", transport=self._transport)
+        # azure-auth has no public way to see an error's headers or the answers it retries.
+        client._http.event_hooks["response"].append(_note_answer)
         self._opened.append(client)
         return client
 
@@ -266,14 +275,17 @@ class GraphSession:
             url=str(response.request.url),
             received_at=to_text(utc_now()),
             status=response.status_code,
-            headers={name.lower(): value for name, value in response.headers.items()},
+            headers=_headers(response),
             body=response.content,
             account=account,
         )
 
     @staticmethod
     def _refused(client: GraphClient, url: str, error: GraphError) -> Refused:
-        """Return what is left of an error response. azure-auth keeps its content, not its bytes."""
+        """Return what is left of an error response. azure-auth keeps its content, not its bytes.
+
+        It must run in the task that sent the request, because the headers are kept per task.
+        """
         content: Any = error.body
         details = content.get("error") if isinstance(content, dict) else None
         message = details.get("message") if isinstance(details, dict) else None
@@ -281,7 +293,7 @@ class GraphSession:
             url=url if "://" in url else f"{client.base_url}/{url.lstrip('/')}",
             received_at=to_text(utc_now()),
             status=error.status,
-            headers={} if error.request_id is None else {"request-id": error.request_id},
+            headers=_last_headers.get() or {},
             body=json.dumps(content).encode(),
             account=client.auth.username_for(client),
             exact=False,
@@ -309,6 +321,27 @@ class GraphSession:
             await client.aclose()
         self._opened.clear()
         self._client = None
+
+
+def _headers(response: httpx2.Response) -> dict[str, str]:
+    """Return a response's headers, with their names in lower case."""
+    return {name.lower(): value for name, value in response.headers.items()}
+
+
+async def _note_answer(response: httpx2.Response) -> None:
+    """Keep an answer's headers, and log a throttled one. The HTTP client calls it for each."""
+    headers = _headers(response)
+    _last_headers.set(headers)
+    if response.status_code not in _THROTTLED:
+        return
+    wait = headers.get("retry-after")
+    _LOGGER.warning(
+        "Microsoft answered %d to %s, with %s. All headers: %s",
+        response.status_code,
+        response.request.url.path,
+        "no Retry-After header" if wait is None else f"Retry-After: {wait}",
+        json.dumps(headers),
+    )
 
 
 def _entra_failed(error: AuthError) -> bool:
